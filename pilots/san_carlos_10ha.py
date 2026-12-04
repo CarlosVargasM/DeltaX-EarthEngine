@@ -115,6 +115,26 @@ def run():
         dem=ee.Image("USGS/SRTMGL1_003").select("elevation")
         return dem.reduceRegion(reducer=ee.Reducer.minMax().combine(reducer2=ee.Reducer.count(),sharedInputs=True),geometry=region,scale=30,maxPixels=1000000,bestEffort=False).getInfo()
     stage("SRTM_RELIEF_INPUT",relief)
+    def relief_3d():
+        import numpy as np
+        import plotly.graph_objects as go
+        dem=ee.Image("USGS/SRTMGL1_003").select("elevation").clip(region).unmask(-9999)
+        pixels=ee.data.computePixels({"expression":dem,"fileFormat":"GEO_TIFF","grid":pixel_grid(polygon,30)})
+        with MemoryFile(pixels) as mem,mem.open() as ds:
+            raw=ds.read(1).astype(float)
+            raw[raw==-9999]=np.nan
+            x=[ds.transform.c+(i+0.5)*ds.transform.a for i in range(ds.width)]
+            y=[ds.transform.f+(i+0.5)*ds.transform.e for i in range(ds.height)]
+            count=int(np.isfinite(raw).sum())
+            if count<4:
+                raise ValueError("Insufficient elevation observations")
+            fig=go.Figure(go.Surface(x=x,y=y,z=raw,connectgaps=False,colorscale="Earth"))
+            fig.update_layout(scene={"xaxis_title":"UTM east (m)","yaxis_title":"UTM north (m)","zaxis_title":"Elevation (m)","aspectmode":"data"})
+            html=fig.to_html(full_html=True,include_plotlyjs=True)
+            if "Plotly.newPlot" not in html:
+                raise ValueError("Surface output invalid")
+            return {"width":ds.width,"height":ds.height,"valid_cells":count,"html_bytes":len(html.encode()),"crs":str(ds.crs),"note":"Generated in memory; no browser interaction test or public data artifact."}
+    stage("SRTM_3D_SURFACE",relief_3d)
     def lidar():
         coll=ee.ImageCollection(GEDI).filterBounds(region).filterDate(START.isoformat(),END.isoformat())
         def filtered(image):
