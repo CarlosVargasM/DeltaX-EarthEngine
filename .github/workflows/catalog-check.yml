@@ -1,0 +1,32 @@
+name: Catalog discovery checks
+on:
+  push:
+    branches: [feature/web-interface-v1]
+    paths: ['engine/catalog.py', 'tests/test_catalog.py', '.github/workflows/catalog-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - name: Verify official live STAC metadata
+        run: |
+          python - <<'PY'
+          from engine.catalog import ROOT, providers, describe
+          sources = providers()
+          assert any(name == "COPERNICUS" for name, _ in sources)
+          print("Provider groups:", len(sources))
+          data = describe(ROOT.replace("catalog.json", "COPERNICUS/COPERNICUS_S2_SR_HARMONIZED.json"))
+          assert data["id"] == "COPERNICUS/S2_SR_HARMONIZED"
+          assert data["bands"]
+          print("Dataset:", data["id"], "Bands:", len(data["bands"]))
+          PY
