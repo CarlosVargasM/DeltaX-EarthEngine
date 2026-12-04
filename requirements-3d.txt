@@ -1,0 +1,2 @@
+-r requirements-query.txt
+plotly>=5.24,<7
