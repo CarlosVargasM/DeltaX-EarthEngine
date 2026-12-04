@@ -1,2 +1,3 @@
 -r requirements-catalog.txt
 earthengine-api==1.7.55
+rasterio>=1.4,<2
