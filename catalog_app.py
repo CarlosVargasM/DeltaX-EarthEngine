@@ -5,6 +5,7 @@ from datetime import date
 from engine.query import initialize, search as search_images, validate
 from engine.preview import render
 from engine.statistics import summarize
+from engine.geotiff import export as export_tiff
 import streamlit as st
 from engine.catalog import providers, datasets, describe
 
@@ -72,6 +73,7 @@ try:
                 st.session_state.pop("territory_result", None)
                 st.session_state.pop("preview_result", None)
                 st.session_state.pop("band_stats", None)
+                st.session_state.pop("tiff_result", None)
                 try:
                     if any(x is None for x in bounds):
                         raise ValueError("Completa las cuatro coordenadas")
@@ -133,6 +135,24 @@ try:
                         st.dataframe(saved[1]["statistics"],hide_index=True)
                         st.caption(saved[1]["note"])
                         st.download_button("Descargar estadísticas JSON",json.dumps(saved[1],ensure_ascii=False,indent=2),file_name="band-statistics.json")
+                    st.subheader("Exportación georreferenciada")
+                    with st.form("geotiff_"+scene["id"]):
+                        export_bands = st.multiselect("Bandas GeoTIFF",scene["bands"],default=[scene["bands"][0]],max_selections=8)
+                        export_scale = st.number_input("Resolución de exportación (m)",min_value=1,max_value=100000,value=30)
+                        st.caption("CRS EPSG:4326; descarga pequeña, no garantiza cuadrícula nativa.")
+                        run_export = st.form_submit_button("Preparar GeoTIFF")
+                    export_key = (scene["id"],tuple(result["bounds_wgs84"]),tuple(export_bands),export_scale)
+                    if run_export:
+                        st.session_state.pop("tiff_result",None)
+                        try:
+                            with st.spinner("Descargando datos georreferenciados…"):
+                                tiff = export_tiff(initialize(os.environ.get("GEE_PROJECT_ID")),data["id"],scene["id"],result["bounds_wgs84"],export_bands,export_scale)
+                            st.session_state["tiff_result"]=(export_key,tiff)
+                        except Exception:
+                            st.error("Exportación no completada. Revisa escala, bandas, tamaño y permisos.")
+                    stored_tiff=st.session_state.get("tiff_result")
+                    if stored_tiff and stored_tiff[0]==export_key:
+                        st.download_button("Descargar GeoTIFF",stored_tiff[1],file_name="satellite-data.tif",mime="image/tiff")
         else:
             st.caption("La consulta por fecha y territorio está habilitada inicialmente para colecciones de imágenes.")
 except Exception as exc:
