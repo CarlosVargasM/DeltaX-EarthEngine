@@ -1,0 +1,47 @@
+name: Earth Engine public-data web query
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: 'JSON prepared by the web page. Public coordinates and results only.'
+        required: true
+        type: string
+      public_data:
+        description: 'I authorize this input and the resulting artifact in a public repository.'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: web-query
+  cancel-in-progress: false
+jobs:
+  query:
+    if: github.ref == 'refs/heads/main' && inputs.public_data == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-query.txt
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Query public observations
+        env:
+          QUERY_JSON: ${{ inputs.query }}
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+        run: python -m engine.web_query
+      - uses: actions/upload-artifact@v4
+        with:
+          name: earthengine-web-results
+          path: web-results/
+          retention-days: 7
