@@ -1,0 +1,46 @@
+name: EarthEngine relief GIF source
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/relief-gif-source.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  dem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install earthengine-api==1.7.55 pillow rasterio
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Extract exact SRTM relief for GIF
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, hashlib
+          import ee, google.auth
+          from google.auth.transport.requests import Request
+          from rasterio.io import MemoryFile
+          from pilots.san_carlos_10ha import source_geometry, pixel_grid
+          polygon = source_geometry()
+          credentials,_ = google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine","https://www.googleapis.com/auth/cloud-platform"])
+          credentials.refresh(Request())
+          ee.Initialize(credentials=credentials, project=os.environ["GEE_PROJECT_ID"])
+          region=ee.Geometry(polygon)
+          dem=ee.Image("USGS/SRTMGL1_003").select("elevation").clip(region).unmask(-9999)
+          pixels=ee.data.computePixels({"expression":dem,"fileFormat":"GEO_TIFF","grid":pixel_grid(polygon,30)})
+          with MemoryFile(pixels) as mem, mem.open() as ds:
+              print("RELIEF_GRID "+json.dumps({"dataset":"USGS/SRTMGL1_003","crs":str(ds.crs),"scale":30,"width":ds.width,"height":ds.height,"elevation_m":ds.read(1).tolist(),"sha256":hashlib.sha256(pixels).hexdigest()}),flush=True)
+          PY
