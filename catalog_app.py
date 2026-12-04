@@ -1,5 +1,8 @@
 """Local catalog interface; no credentials or satellite downloads required."""
 import json
+import os
+from datetime import date
+from engine.query import initialize, search, validate
 import streamlit as st
 from engine.catalog import providers, datasets, describe
 
@@ -52,6 +55,34 @@ try:
             st.caption("Sin bandas declaradas en este registro; puede ser un conjunto vectorial.")
         st.link_button("Metadatos originales", data["metadata_url"])
         st.download_button("Descargar ficha JSON", json.dumps(data, ensure_ascii=False, indent=2), file_name="dataset-metadata.json", mime="application/json")
+        if data["type"] == "image_collection":
+            st.subheader("Consulta de observaciones reales")
+            with st.form("territory_query"):
+                st.caption("Rectángulo WGS84; introduce las cuatro coordenadas. No representa por sí mismo una finca.")
+                cols = st.columns(4)
+                bounds = [col.number_input(label, value=None, format="%.6f") for col,label in zip(cols,["Oeste","Sur","Este","Norte"])]
+                dates = st.columns(2)
+                start = dates[0].date_input("Inicio", value=date.today().replace(day=1))
+                end = dates[1].date_input("Fin", value=date.today())
+                limit = st.number_input("Máximo de observaciones", min_value=1, max_value=100, value=50)
+                submitted = st.form_submit_button("Consultar Google Earth Engine")
+            if submitted:
+                try:
+                    if any(x is None for x in bounds):
+                        raise ValueError("Completa las cuatro coordenadas")
+                    validate(data["id"], bounds, start.isoformat(), end.isoformat(), limit)
+                    with st.spinner("Consultando observaciones reales…"):
+                        result = search(initialize(os.environ.get("GEE_PROJECT_ID")), data["id"], bounds, start.isoformat(), end.isoformat(), limit)
+                    st.metric("Observaciones que intersectan el área", result["total"])
+                    st.caption(result["note"])
+                    if result["truncated"]:
+                        st.warning("Listado parcial por el límite seleccionado.")
+                    st.dataframe(result["observations"], hide_index=True)
+                    st.download_button("Descargar observaciones", json.dumps(result, ensure_ascii=False, indent=2), file_name="observations.json")
+                except Exception as exc:
+                    st.error("Consulta no completada. Revisa las coordenadas, las fechas y la autorización del servidor.")
+        else:
+            st.caption("La consulta por fecha y territorio está habilitada inicialmente para colecciones de imágenes.")
 except Exception as exc:
     st.error(f"No se pudo completar la consulta oficial: {exc}")
     st.caption("No se sustituye información faltante por datos simulados.")
