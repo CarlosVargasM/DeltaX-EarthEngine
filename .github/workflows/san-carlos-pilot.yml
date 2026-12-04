@@ -28,7 +28,7 @@ jobs:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
-      - name: Run exact-area technical pilot including terrain surface
+      - name: Run exact-area pilot including monthly band values
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
         run: python pilots/san_carlos_10ha.py
