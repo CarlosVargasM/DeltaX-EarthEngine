@@ -6,7 +6,6 @@ import plotly.graph_objects as go
 from engine.query import initialize
 from engine.terrain import terrain, lidar
 
-st.set_page_config(page_title="DeltaX EarthEngine | 3D",layout="wide")
 st.title("DeltaX EarthEngine · Visualización 3D")
 st.caption("Relieve SRTM y observaciones LiDAR GEDI independientes")
 with st.form("terrain"):
