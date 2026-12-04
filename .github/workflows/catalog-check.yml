@@ -2,14 +2,14 @@ name: Catalog discovery checks
 on:
   push:
     branches: [feature/web-interface-v1]
-    paths: ['engine/catalog.py', 'tests/test_catalog.py', 'engine/query.py', 'engine/preview.py', 'engine/pixel_grid.py', 'app.py', 'requirements-query.txt', 'requirements-3d.txt', 'engine/statistics.py', 'engine/terrain.py', 'engine/geotiff.py', 'tests/test_geotiff.py', 'tests/test_terrain.py', 'terrain_app.py', 'tests/test_statistics.py', 'tests/test_preview.py', 'tests/test_query.py', 'catalog_app.py', '.github/workflows/catalog-check.yml']
+    paths: ['engine/catalog.py', 'tests/test_catalog.py', 'engine/query.py', 'engine/preview.py', 'engine/pixel_grid.py', 'app.py', 'monthly_app.py', 'engine/monthly.py', 'tests/test_monthly.py', 'requirements.txt', '.streamlit/config.toml', 'requirements-query.txt', 'requirements-3d.txt', 'engine/statistics.py', 'engine/terrain.py', 'engine/geotiff.py', 'tests/test_geotiff.py', 'tests/test_terrain.py', 'terrain_app.py', 'tests/test_statistics.py', 'tests/test_preview.py', 'tests/test_query.py', 'catalog_app.py', '.github/workflows/catalog-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   catalog:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-3d.txt
-      - run: python -m py_compile app.py engine/pixel_grid.py catalog_app.py engine/query.py engine/preview.py engine/statistics.py engine/terrain.py terrain_app.py engine/geotiff.py
+      - run: python -m py_compile app.py monthly_app.py engine/monthly.py engine/pixel_grid.py catalog_app.py engine/query.py engine/preview.py engine/statistics.py engine/terrain.py terrain_app.py engine/geotiff.py
       - run: python -m unittest discover -s tests -v
       - name: Smoke-test web entrypoint
         run: |
@@ -26,6 +26,11 @@ jobs:
           from streamlit.testing.v1 import AppTest
           app = AppTest.from_file('app.py', default_timeout=30).run()
           assert not app.exception, app.exception
+          assert not app.error, app.error
+          for page in ('monthly_app.py','terrain_app.py'):
+              view=AppTest.from_file(page,default_timeout=30).run()
+              assert not view.exception, view.exception
+              assert not view.error, view.error
           PY
       - name: Verify official live STAC metadata
         run: |
