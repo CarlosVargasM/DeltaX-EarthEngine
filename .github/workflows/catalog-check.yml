@@ -2,7 +2,7 @@ name: Catalog discovery checks
 on:
   push:
     branches: [feature/web-interface-v1]
-    paths: ['engine/catalog.py', 'tests/test_catalog.py', 'engine/query.py', 'engine/preview.py', 'tests/test_preview.py', 'tests/test_query.py', 'catalog_app.py', '.github/workflows/catalog-check.yml']
+    paths: ['engine/catalog.py', 'tests/test_catalog.py', 'engine/query.py', 'engine/preview.py', 'engine/statistics.py', 'tests/test_statistics.py', 'tests/test_preview.py', 'tests/test_query.py', 'catalog_app.py', '.github/workflows/catalog-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m py_compile catalog_app.py engine/query.py engine/preview.py
+      - run: python -m py_compile catalog_app.py engine/query.py engine/preview.py engine/statistics.py
       - run: python -m unittest discover -s tests -v
       - name: Verify official live STAC metadata
         run: |
