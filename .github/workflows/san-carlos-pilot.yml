@@ -32,3 +32,4 @@ jobs:
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
         run: python pilots/san_carlos_10ha.py
+# Fresh independent Earth Engine acquisition requested by owner, 2026-12-04.
