@@ -1,0 +1,3 @@
+# Vista previa de imágenes
+Una escena real seleccionada del resultado GEE puede representarse en una banda (gris) o tres bandas (RGB configurable), con rango mínimo/máximo indicado por el usuario. Para Sentinel-2 SR, B4/B3/B2 son color natural y B8/B4/B3 falso color; 0–3000 es únicamente un ajuste visual inicial, no un umbral científico. La vista se limita a 1024 píxeles y PNG; no es una descarga radiométrica, ni una medición, ni una garantía de ausencia de nubes. El servidor solicita y descarga la miniatura sin publicar credenciales o URLs temporales. Las pruebas en la rama usan mocks; la prueba real requiere ejecutar con autorización GEE desde main o un entorno local autorizado.
+Fuente: https://developers.google.com/earth-engine/guides/image_visualization
