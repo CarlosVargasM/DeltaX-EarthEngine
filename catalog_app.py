@@ -9,7 +9,6 @@ from engine.geotiff import export as export_tiff
 import streamlit as st
 from engine.catalog import providers, datasets, describe
 
-st.set_page_config(page_title="DeltaX EarthEngine | Catálogo", layout="wide")
 st.title("DeltaX EarthEngine")
 st.caption("Accede al módulo 3D desde el menú de navegación.")
 st.caption("Explorador general de datos de Google Earth Engine")
@@ -157,5 +156,5 @@ try:
         else:
             st.caption("La consulta por fecha y territorio está habilitada inicialmente para colecciones de imágenes.")
 except Exception as exc:
-    st.error(f"No se pudo completar la consulta oficial: {exc}")
+    st.error("No se pudo completar la consulta oficial. Verifica conectividad y parámetros.")
     st.caption("No se sustituye información faltante por datos simulados.")
