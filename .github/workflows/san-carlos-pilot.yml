@@ -22,13 +22,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install earthengine-api==1.7.55 pillow rasterio
+      - run: python -m pip install earthengine-api==1.7.55 pillow rasterio plotly
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
-      - name: Run exact-area technical pilot with computePixels
+      - name: Run exact-area technical pilot including terrain surface
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
         run: python pilots/san_carlos_10ha.py
