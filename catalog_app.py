@@ -2,7 +2,8 @@
 import json
 import os
 from datetime import date
-from engine.query import initialize, search, validate
+from engine.query import initialize, search as search_images, validate
+from engine.preview import render
 import streamlit as st
 from engine.catalog import providers, datasets, describe
 
@@ -67,20 +68,49 @@ try:
                 limit = st.number_input("Máximo de observaciones", min_value=1, max_value=100, value=50)
                 submitted = st.form_submit_button("Consultar Google Earth Engine")
             if submitted:
+                st.session_state.pop("territory_result", None)
+                st.session_state.pop("preview_result", None)
                 try:
                     if any(x is None for x in bounds):
                         raise ValueError("Completa las cuatro coordenadas")
                     validate(data["id"], bounds, start.isoformat(), end.isoformat(), limit)
                     with st.spinner("Consultando observaciones reales…"):
-                        result = search(initialize(os.environ.get("GEE_PROJECT_ID")), data["id"], bounds, start.isoformat(), end.isoformat(), limit)
-                    st.metric("Observaciones que intersectan el área", result["total"])
-                    st.caption(result["note"])
-                    if result["truncated"]:
-                        st.warning("Listado parcial por el límite seleccionado.")
-                    st.dataframe(result["observations"], hide_index=True)
-                    st.download_button("Descargar observaciones", json.dumps(result, ensure_ascii=False, indent=2), file_name="observations.json")
-                except Exception as exc:
+                        result = search_images(initialize(os.environ.get("GEE_PROJECT_ID")), data["id"], bounds, start.isoformat(), end.isoformat(), limit)
+                    st.session_state["territory_result"] = result
+                except Exception:
                     st.error("Consulta no completada. Revisa las coordenadas, las fechas y la autorización del servidor.")
+            result = st.session_state.get("territory_result")
+            if result and result["dataset"] == data["id"]:
+                st.metric("Observaciones que intersectan el área", result["total"])
+                st.caption(result["note"])
+                if result["truncated"]:
+                    st.warning("Listado parcial por el límite seleccionado.")
+                st.dataframe(result["observations"], hide_index=True)
+                st.download_button("Descargar observaciones", json.dumps(result, ensure_ascii=False, indent=2), file_name="observations.json")
+                available = [r for r in result["observations"] if r["id"] and r["id"].startswith(data["id"]+"/") and r["bands"]]
+                if available:
+                    st.subheader("Vista previa satelital")
+                    scene = st.selectbox("Escena", available, format_func=lambda r: r["id"])
+                    natural = ["B4","B3","B2"] if all(b in scene["bands"] for b in ["B4","B3","B2"]) else [scene["bands"][0]]
+                    with st.form("preview_"+scene["id"]):
+                        selected = st.multiselect("Una banda (gris) o tres (RGB en el orden seleccionado)", scene["bands"], default=natural, max_selections=3)
+                        low = st.number_input("Mínimo visual", value=0.0)
+                        high = st.number_input("Máximo visual", value=3000.0 if data["id"]=="COPERNICUS/S2_SR_HARMONIZED" else 1.0)
+                        st.caption("Ajuste visual, no umbral científico ni medición.")
+                        preview = st.form_submit_button("Generar imagen real")
+                    key = (scene["id"], tuple(result["bounds_wgs84"]), tuple(selected),low,high)
+                    if preview:
+                        st.session_state.pop("preview_result",None)
+                        try:
+                            with st.spinner("Renderizando con Earth Engine…"):
+                                png = render(initialize(os.environ.get("GEE_PROJECT_ID")),data["id"],scene["id"],result["bounds_wgs84"],selected,low,high)
+                            st.session_state["preview_result"] = (key,png)
+                        except Exception:
+                            st.error("No se pudo renderizar. Revisa las bandas, los valores visuales y la autorización.")
+                    stored = st.session_state.get("preview_result")
+                    if stored and stored[0]==key:
+                        st.image(stored[1],caption=scene["id"])
+                        st.download_button("Descargar PNG",stored[1],file_name="satellite-preview.png",mime="image/png")
         else:
             st.caption("La consulta por fecha y territorio está habilitada inicialmente para colecciones de imágenes.")
 except Exception as exc:
