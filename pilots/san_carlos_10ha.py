@@ -109,6 +109,22 @@ def run():
         reducer=ee.Reducer.minMax().combine(reducer2=ee.Reducer.mean().unweighted(),sharedInputs=True).combine(reducer2=ee.Reducer.count(),sharedInputs=True)
         return red.reduceRegion(reducer=reducer,geometry=region,scale=10,maxPixels=1000000,bestEffort=False).getInfo()
     stage("BAND_STATISTICS",statistics)
+    def monthly_values():
+        rows=[]
+        d=START
+        reducer=ee.Reducer.minMax().combine(reducer2=ee.Reducer.mean().unweighted(),sharedInputs=True).combine(reducer2=ee.Reducer.count(),sharedInputs=True)
+        while d<END:
+            e=min(next_month(d),END)
+            c=ee.ImageCollection(S2).filterBounds(region).filterDate(d.isoformat(),e.isoformat()).select(["B4","B8"])
+            count=c.size().getInfo()
+            values={}
+            if count:
+                # Monthly median composite of stored values; use native masks only.
+                values=c.median().reduceRegion(reducer=reducer,geometry=region,crs="EPSG:32616",scale=10,maxPixels=1000000,bestEffort=False).getInfo()
+            rows.append({"month":d.strftime("%Y-%m"),"scenes":count,**values})
+            d=e
+        return rows
+    stage("MONTHLY_BAND_VALUES",monthly_values)
     for label,bands in [("NATURAL_RGB",["B4","B3","B2"]),("FALSE_RGB",["B8","B4","B3"]),("SINGLE_BAND",["B8"])]:
         stage(label,lambda bands=bands:check_png(scene.clip(region),grid,bands))
     def relief():
