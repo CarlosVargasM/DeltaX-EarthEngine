@@ -1,10 +1,7 @@
-"""Bounded georeferenced image download from Earth Engine."""
+"""Bounded GeoTIFF downloads via authenticated computePixels."""
 import math
-from urllib.parse import urlsplit
-from urllib.request import urlopen
 from engine.query import validate
-
-MAX_BYTES=32*1024*1024
+from engine.pixel_grid import metric_grid
 
 def options(dataset,image_id,bounds,bands,scale):
     validate(dataset,bounds,"2026-01-01","2026-01-01")
@@ -13,34 +10,21 @@ def options(dataset,image_id,bounds,bands,scale):
     if not 1<=len(bands)<=8 or len(set(bands))!=len(bands) or any(not isinstance(b,str) or not b for b in bands):
         raise ValueError("Select 1–8 distinct bands")
     if not math.isfinite(scale) or not 1<=scale<=100000:
-        raise ValueError("Invalid scale in meters")
-    w,s,e,n=bounds
-    # Conservative preliminary estimate in EPSG:4326; server enforces actual limits.
-    width=math.ceil((e-w)*111320/scale)+2
-    height=math.ceil((n-s)*111320/scale)+2
-    if width>10000 or height>10000 or width*height*len(bands)*8>24*1024*1024:
-        raise ValueError("Reduce region or bands, or increase scale; export exceeds preliminary limit")
-    return {"bands":list(bands),"scale":scale,"crs":"EPSG:4326","format":"GEO_TIFF","filePerBand":False}
+        raise ValueError("Invalid scale")
+    return {"fileFormat":"GEO_TIFF","grid":metric_grid(bounds,scale,len(bands))}
 
-def fetch_tiff(url):
-    p=urlsplit(url)
-    if p.scheme!="https" or p.hostname!="earthengine.googleapis.com":
-        raise ValueError("Unexpected download host")
-    with urlopen(url,timeout=90) as response:
-        final=urlsplit(response.geturl())
-        if final.scheme!="https" or final.hostname!="earthengine.googleapis.com":
-            raise ValueError("Unexpected redirect")
-        data=response.read(MAX_BYTES+1)
-    if len(data)>MAX_BYTES or data[:4] not in (b"II*\x00",b"MM\x00*"):
-        raise ValueError("Invalid or oversized TIFF")
-    return data
-
-def export(ee,dataset,image_id,bounds,bands,scale,download=fetch_tiff):
+def export(ee,dataset,image_id,bounds,bands,scale):
     params=options(dataset,image_id,bounds,bands,scale)
     image=ee.Image(image_id)
-    actual=image.bandNames().getInfo()
-    if any(b not in actual for b in bands):
+    if any(b not in image.bandNames().getInfo() for b in bands):
         raise ValueError("Band unavailable")
     region=ee.Geometry.Rectangle(list(bounds),proj="EPSG:4326",geodesic=False)
-    params["region"]=region
-    return download(image.select(list(bands)).clip(region).getDownloadURL(params))
+    params["expression"]=image.select(list(bands)).clip(region)
+    result=ee.data.computePixels(params)
+    if not isinstance(result,bytes) or len(result)>32*1024*1024 or result[:4] not in (b"II*\x00",b"MM\x00*"):
+        raise ValueError("Invalid TIFF response")
+    from rasterio.io import MemoryFile
+    with MemoryFile(result) as mem,mem.open() as ds:
+        if not ds.crs or ds.count!=len(bands) or ds.width<1 or ds.height<1:
+            raise ValueError("Missing georeferencing or unexpected raster dimensions")
+    return result
