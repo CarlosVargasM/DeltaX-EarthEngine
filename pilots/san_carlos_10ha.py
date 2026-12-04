@@ -125,6 +125,63 @@ def run():
             d=e
         return rows
     stage("MONTHLY_BAND_VALUES",monthly_values)
+    def monthly_biomass():
+        import numpy as np
+        from rasterio.features import geometry_mask
+        from rasterio.warp import transform_geom
+        from rasterio.transform import Affine
+        # One-off comparison using the existing MRV observation dates and
+        # approved SQL056 v2 coefficients, not a runtime integration.
+        dates=["2025-12-31","2026-01-30","2026-02-24","2026-03-26","2026-04-30","2026-05-20","2026-06-29","2026-07-16","2026-08-28","2026-09-17","2026-10-27","2026-11-26","2026-12-01"]
+        # SQL056 v2: (NDVI - 0.2)*80, carbon=B*0.47, CO2=C*44/12.
+        offset,multiplier,carbon_fraction,ratio=0.2,80,0.47,44/12
+        a=grid["affineTransform"]
+        transform=Affine(a["scaleX"],0,a["translateX"],0,a["scaleY"],a["translateY"])
+        shape=(grid["dimensions"]["height"],grid["dimensions"]["width"])
+        inside=geometry_mask([transform_geom("EPSG:4326",grid["crsCode"],polygon)],out_shape=shape,transform=transform,invert=True)
+        total=int(inside.sum())
+        cell_ha=abs(transform.a*transform.e)/10000
+        rows=[]; previous=None
+        for day in dates:
+            row={"month":day[:7],"date":day,"status":"no_data","area_ha":None,"biomass_t":None,"co2_t":None,"delta_biomass_t":None,"delta_co2_t":None,"common_ha":None}
+            c=ee.ImageCollection(S2).filterBounds(region).filterDate(day,(date.fromisoformat(day)+timedelta(days=1)).isoformat()).sort("system:index")
+            count=c.size().getInfo()
+            best=None
+            for i in range(count):
+                im=ee.Image(c.toList(count).get(i))
+                raw=im.select(["B4","B8","SCL"]).toInt32().unmask(-9999,sameFootprint=False)
+                data=ee.data.computePixels({"expression":raw,"fileFormat":"GEO_TIFF","grid":grid})
+                with MemoryFile(data) as mem,mem.open() as ds:
+                    red,nir,scl=ds.read().astype(float)
+                spectral=inside & np.isin(scl,[4,5]) & (red>=0) & (nir>=0) & ((red+nir)>0)
+                ndvi=np.full(shape,np.nan)
+                ndvi[spectral]=(nir[spectral]-red[spectral])/(nir[spectral]+red[spectral])
+                negative=int((spectral & (ndvi<0)).sum())
+                valid=spectral & (ndvi>=0)
+                n=int(valid.sum())
+                if best is None or n>best[0]:
+                    best=(n,ndvi,valid,negative,int(spectral.sum()))
+            current=None
+            if best is not None:
+                n,ndvi,valid,negative,den=best
+                row.update(ndvi_coverage=n/total if total else None,negative_percent=100*negative/den if den else None)
+                if total and n/total>=0.70:
+                    density=(ndvi-offset)*multiplier
+                    valid &= density>=0
+                    if valid.any():
+                        current=np.where(valid,density*cell_ha,np.nan)
+                        b=float(np.nansum(current))
+                        row.update(status="calculated",area_ha=float(valid.sum()*cell_ha),biomass_t=b,co2_t=b*carbon_fraction*ratio)
+                        if previous is not None:
+                            common=np.isfinite(previous)&np.isfinite(current)
+                            if common.any():
+                                delta=float((current[common]-previous[common]).sum())
+                                row.update(common_ha=float(common.sum()*cell_ha),delta_biomass_t=delta,delta_co2_t=delta*carbon_fraction*ratio)
+            rows.append(row)
+            previous=current
+        return {"model":"SQL056 v2 authorized one-off comparison","grid":"10 m EPSG:32616 pixel centers","total_pixel_area_ha":total*cell_ha,"dates":"Matched MRV dates; best NDVI coverage if multiple same-day scenes","coverage_rule":"SCL 4,5; nonnegative NDVI; 70% coverage; exclude negative model outputs; no infilling","months":rows,"note":"Independent GEE extraction, no six-indicator audit; common pixels within GEE only. Units convention from SQL056; not calibrated locally or certified."}
+    stage("MONTHLY_BIOMASS_CO2",monthly_biomass)
+
     for label,bands in [("NATURAL_RGB",["B4","B3","B2"]),("FALSE_RGB",["B8","B4","B3"]),("SINGLE_BAND",["B8"])]:
         stage(label,lambda bands=bands:check_png(scene.clip(region),grid,bands))
     def relief():
