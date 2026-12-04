@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Earth Engine and Google authentication files
+gha-creds-*.json
+credentials.json
