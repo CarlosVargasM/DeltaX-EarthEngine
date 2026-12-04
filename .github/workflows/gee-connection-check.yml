@@ -1,0 +1,42 @@
+name: Earth Engine connection check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Earth Engine client
+        run: python -m pip install earthengine-api
+      - name: Authenticate using short-lived credentials
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Read-only connection test
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+        run: |
+          python - <<'PY'
+          import os
+          import ee
+          ee.Initialize(project=os.environ["GEE_PROJECT_ID"])
+          result = ee.Number(10).multiply(5).getInfo()
+          count = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+                   .filterDate("2026-11-01", "2026-12-01")
+                   .filterBounds(ee.Geometry.Point([-89.2, 13.7]))
+                   .size().getInfo())
+          print("Calculation:", result)
+          print("Sentinel-2 scenes:", count)
+          if result != 50 or count <= 0:
+              raise SystemExit("Unexpected test results")
+          PY
