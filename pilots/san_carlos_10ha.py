@@ -39,19 +39,20 @@ def source_geometry():
         raise ValueError("Expected exact Polygon")
     return geometry
 
-def fetch(url,limit):
-    from urllib.parse import urlsplit
-    p=urlsplit(url)
-    if p.scheme!="https" or p.hostname!="earthengine.googleapis.com":
-        raise ValueError("Unexpected download host")
-    with urlopen(url,timeout=90) as response:
-        data=response.read(limit+1)
-    if len(data)>limit:
-        raise ValueError("Download exceeded limit")
-    return data
+def pixel_grid(polygon,scale=10):
+    import math
+    from rasterio.warp import transform_bounds
+    ring=polygon["coordinates"][0]
+    w,s,e,n=min(p[0] for p in ring),min(p[1] for p in ring),max(p[0] for p in ring),max(p[1] for p in ring)
+    w,s,e,n=transform_bounds("EPSG:4326","EPSG:32616",w,s,e,n)
+    w=math.floor(w/scale)*scale
+    n=math.ceil(n/scale)*scale
+    return {"dimensions":{"width":math.ceil((e-w)/scale),"height":math.ceil((n-s)/scale)},
+            "affineTransform":{"scaleX":scale,"shearX":0,"translateX":w,"shearY":0,"scaleY":-scale,"translateY":n},
+            "crsCode":"EPSG:32616"}
 
-def check_png(image,params):
-    data=fetch(image.getThumbURL(params),8*1024*1024)
+def check_png(image,grid,bands):
+    data=ee.data.computePixels({"expression":image.visualize(bands=bands,min=0,max=3000),"fileFormat":"PNG","grid":grid})
     with Image.open(io.BytesIO(data)) as im:
         if im.format!="PNG":
             raise ValueError("Expected PNG")
@@ -60,8 +61,8 @@ def check_png(image,params):
             raise ValueError("Empty image")
         return {"width":im.width,"height":im.height,"bytes":len(data)}
 
-def check_tiff(image,region):
-    data=fetch(image.select("B4").clip(region).getDownloadURL({"region":region,"scale":10,"crs":"EPSG:4326","format":"GEO_TIFF","filePerBand":False}),32*1024*1024)
+def check_tiff(image,grid):
+    data=ee.data.computePixels({"expression":image.select("B4"),"fileFormat":"GEO_TIFF","grid":grid})
     with MemoryFile(data) as mem, mem.open() as ds:
         if not ds.crs or ds.count!=1 or not ds.width or not ds.height:
             raise ValueError("Invalid georeferenced raster")
@@ -73,6 +74,7 @@ def run():
     credentials.refresh(Request())
     ee.Initialize(credentials=credentials,project=os.environ["GEE_PROJECT_ID"])
     region=ee.Geometry(polygon,proj="EPSG:4326",geodesic=False)
+    grid=pixel_grid(polygon)
     area=region.area(maxError=0.1).getInfo()/10000
     if abs(area-10)>0.15:
         raise ValueError("Pilot area mismatch")
@@ -108,7 +110,7 @@ def run():
         return red.reduceRegion(reducer=reducer,geometry=region,scale=10,maxPixels=1000000,bestEffort=False).getInfo()
     stage("BAND_STATISTICS",statistics)
     for label,bands in [("NATURAL_RGB",["B4","B3","B2"]),("FALSE_RGB",["B8","B4","B3"]),("SINGLE_BAND",["B8"])]:
-        stage(label,lambda bands=bands:check_png(scene.clip(region),{"region":region.bounds(),"bands":bands,"min":0,"max":3000,"dimensions":512,"format":"png"}))
+        stage(label,lambda bands=bands:check_png(scene.clip(region),grid,bands))
     def relief():
         dem=ee.Image("USGS/SRTMGL1_003").select("elevation")
         return dem.reduceRegion(reducer=ee.Reducer.minMax().combine(reducer2=ee.Reducer.count(),sharedInputs=True),geometry=region,scale=30,maxPixels=1000000,bestEffort=False).getInfo()
@@ -125,7 +127,7 @@ def run():
         total=c.reduceRegion(reducer=ee.Reducer.sum(),geometry=region,scale=25,maxPixels=1000000,bestEffort=False).getInfo().get("rh98")
         return {"monthly_rasters":count,"valid_cell_months":total or 0,"note":"Not unique shots; no interpolation or inferred tree height"}
     stage("GEDI_COVERAGE",lidar)
-    stage("GEOTIFF",lambda:check_tiff(scene,region))
+    stage("GEOTIFF",lambda:check_tiff(scene.clip(region),grid))
     print("FAILED_STAGES",json.dumps(failures),flush=True)
     if failures:
         raise SystemExit(1)
