@@ -11,6 +11,7 @@ from engine.catalog import providers, datasets, describe
 
 st.set_page_config(page_title="DeltaX EarthEngine | Catálogo", layout="wide")
 st.title("DeltaX EarthEngine")
+st.caption("Accede al módulo 3D desde el menú de navegación.")
 st.caption("Explorador general de datos de Google Earth Engine")
 st.info("La cobertura y las fechas del catálogo no garantizan observaciones válidas en un territorio. No se calculan indicadores ambientales en este módulo.")
 
@@ -139,7 +140,7 @@ try:
                     with st.form("geotiff_"+scene["id"]):
                         export_bands = st.multiselect("Bandas GeoTIFF",scene["bands"],default=[scene["bands"][0]],max_selections=8)
                         export_scale = st.number_input("Resolución de exportación (m)",min_value=1,max_value=100000,value=30)
-                        st.caption("CRS EPSG:4326; descarga pequeña, no garantiza cuadrícula nativa.")
+                        st.caption("CRS métrico seleccionado automáticamente; descarga pequeña, no garantiza cuadrícula nativa.")
                         run_export = st.form_submit_button("Preparar GeoTIFF")
                     export_key = (scene["id"],tuple(result["bounds_wgs84"]),tuple(export_bands),export_scale)
                     if run_export:
