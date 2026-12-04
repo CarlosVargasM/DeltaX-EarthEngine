@@ -4,6 +4,7 @@ import os
 from datetime import date
 from engine.query import initialize, search as search_images, validate
 from engine.preview import render
+from engine.statistics import summarize
 import streamlit as st
 from engine.catalog import providers, datasets, describe
 
@@ -70,6 +71,7 @@ try:
             if submitted:
                 st.session_state.pop("territory_result", None)
                 st.session_state.pop("preview_result", None)
+                st.session_state.pop("band_stats", None)
                 try:
                     if any(x is None for x in bounds):
                         raise ValueError("Completa las cuatro coordenadas")
@@ -111,6 +113,26 @@ try:
                     if stored and stored[0]==key:
                         st.image(stored[1],caption=scene["id"])
                         st.download_button("Descargar PNG",stored[1],file_name="satellite-preview.png",mime="image/png")
+                    st.subheader("Estadísticas descriptivas de bandas")
+                    with st.form("statistics_"+scene["id"]):
+                        stats_bands = st.multiselect("Bandas para analizar", scene["bands"], default=[scene["bands"][0]], max_selections=10)
+                        scale = st.number_input("Escala de análisis (metros)", min_value=1, max_value=100000, value=30)
+                        st.caption("Valores almacenados y máscara nativa del producto; no son indicadores ambientales.")
+                        run_stats = st.form_submit_button("Calcular estadísticas")
+                    stat_key = (scene["id"],tuple(result["bounds_wgs84"]),tuple(stats_bands),scale)
+                    if run_stats:
+                        st.session_state.pop("band_stats",None)
+                        try:
+                            with st.spinner("Calculando con Google Earth Engine…"):
+                                summary = summarize(initialize(os.environ.get("GEE_PROJECT_ID")),data["id"],scene["id"],result["bounds_wgs84"],stats_bands,scale)
+                            st.session_state["band_stats"] = (stat_key,summary)
+                        except Exception:
+                            st.error("No se completó el análisis. Revisa bandas, permisos, escala y límite de píxeles.")
+                    saved = st.session_state.get("band_stats")
+                    if saved and saved[0] == stat_key:
+                        st.dataframe(saved[1]["statistics"],hide_index=True)
+                        st.caption(saved[1]["note"])
+                        st.download_button("Descargar estadísticas JSON",json.dumps(saved[1],ensure_ascii=False,indent=2),file_name="band-statistics.json")
         else:
             st.caption("La consulta por fecha y territorio está habilitada inicialmente para colecciones de imágenes.")
 except Exception as exc:
