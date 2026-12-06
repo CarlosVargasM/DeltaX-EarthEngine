@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install earthengine-api==1.7.55 pillow rasterio plotly
+      - run: python -m pip install earthengine-api==1.7.55 pillow rasterio plotly shapely
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
@@ -32,4 +32,11 @@ jobs:
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
         run: python pilots/san_carlos_10ha.py
-# Fresh independent Earth Engine acquisition requested by owner, 2026-12-04.
+      - name: Publish parallel RF results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: san-carlos-monthly-random-forest-parallel
+          path: rf-parallel/
+          if-no-files-found: warn
+# Independent Earth Engine acquisition; parallel classification does not replace the original.
