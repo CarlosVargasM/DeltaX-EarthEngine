@@ -40,10 +40,13 @@ def run(region,polygon,monthly,grid_fn):
         counts={k:s.aggregate_histogram('label').getInfo() for k,s in [('train',train),('validation',val),('test',test)]}
         supported=sorted(int(k) for k,n in counts['train'].items() if n>=5)
         if len(supported)<2:raise ValueError('Insufficient training classes')
-        train=train.filter(ee.Filter.inList('label',supported))
-        rf=ee.Classifier.smileRandomForest(numberOfTrees=100,seed=42).train(features=train,classProperty='label',inputProperties=NAMES)
+        # Native classifiers use contiguous class IDs; retain original semantic codes in reports.
+        def reencode(feature):
+            return feature.set('class_id',ee.List(supported).indexOf(feature.get('label')))
+        train=train.filter(ee.Filter.inList('label',supported)).map(reencode)
+        rf=ee.Classifier.smileRandomForest(numberOfTrees=100,seed=42).train(features=train,classProperty='class_id',inputProperties=NAMES)
         def assess(samples):
-            s=samples.filter(ee.Filter.inList('label',supported));cm=s.classify(rf).errorMatrix('label','classification',supported)
+            s=samples.filter(ee.Filter.inList('label',supported)).map(reencode);cm=s.classify(rf).errorMatrix('class_id','classification',list(range(len(supported))))
             return {'order':supported,'matrix':cm.array().getInfo(),'accuracy':cm.accuracy().getInfo()}
         result.update(status='experimental',training={'reference':'ESA WorldCover 2021','scene_ids':coll.aggregate_array('system:index').getInfo(),'counts':counts,'supported_classes':supported,'unsupported_classes':[k for k in CLASSES if k not in supported],'validation':assess(val),'test':assess(test)})
         grid=grid_fn(polygon,20);geom=shape(transform_geom('EPSG:4326',grid['crsCode'],polygon));previous=None
@@ -53,7 +56,7 @@ def run(region,polygon,monthly,grid_fn):
                 previous=None;result['months'].append(row);continue
             try:
                 im=ee.Image('COPERNICUS/S2_SR_HARMONIZED/'+m['scene_id'])
-                f=features(im);cls=f.classify(rf).rename('class')
+                f=features(im);cls=f.classify(rf).remap(list(range(len(supported))),supported).rename('class')
                 raster=f.addBands(cls).toFloat().unmask(-9999,sameFootprint=False)
                 blob=ee.data.computePixels({'expression':raster,'fileFormat':'GEO_TIFF','grid':grid})
                 with MemoryFile(blob) as mem,mem.open() as ds:
@@ -75,7 +78,7 @@ def run(region,polygon,monthly,grid_fn):
                 classes={CLASSES[k]:stats(valid&(codes==k)) for k in supported}
                 classes['no_data']={'area_ha':float(weights[~valid].sum())}
                 assert math.isclose(sum(v['area_ha'] for v in classes.values()),weights.sum(),abs_tol=.0001)
-                row.update(status='experimental',date=m['date'],scene_id=m['scene_id'],baseline_common_support=stats(valid),random_forest_classes=classes)
+                row.update(status='experimental',date=m['date'],scene_id=m['scene_id'],baseline_common_support=stats(valid),random_forest_classes=classes,random_forest_binary={'cultivated':stats(valid&(codes==40)) if 40 in supported else None,'noncultivated':stats(valid&(codes!=40)) if 40 in supported else None,'no_data':classes['no_data']})
                 if previous is not None:
                     old,oldcode,oldvalid=previous
                     common=valid&oldvalid&(density>=0)&(old>=0)
