@@ -1,0 +1,91 @@
+name: Random Forest native Earth Engine 10 ha research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/random-forest-10ha.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 pillow rasterio
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Native RF on independent Sentinel-2 observations
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+        run: |
+          python - <<'PY'
+          import os,json,sys,csv
+          from pathlib import Path
+          import ee,google.auth
+          from google.auth.transport.requests import Request
+          sys.path.insert(0,'pilots')
+          from san_carlos_10ha import source_geometry,START,END,S2
+          credentials,_=google.auth.default(scopes=['https://www.googleapis.com/auth/earthengine','https://www.googleapis.com/auth/cloud-platform'])
+          credentials.refresh(Request())
+          ee.Initialize(credentials=credentials,project=os.environ['GEE_PROJECT_ID'])
+          region=ee.Geometry(source_geometry(),proj='EPSG:4326',geodesic=False)
+          area=region.area(maxError=.1).getInfo()/10000
+          assert abs(area-10)<.15
+          ref_region=region.buffer(30000,10).difference(region.buffer(2000,10),10)
+          bands=['B2','B3','B4','B5','B6','B7','B8','B8A','B11','B12']
+          names=bands+['NDVI']
+          coll=ee.ImageCollection(S2).filterBounds(ref_region).filterDate(START.isoformat(),END.isoformat())
+          def prep(im):
+              scl=im.select('SCL')
+              red=im.select('B4');nir=im.select('B8')
+              ndvi=nir.subtract(red).divide(nir.add(red)).rename('NDVI')
+              valid=scl.eq(4).Or(scl.eq(5)).And(red.gte(0)).And(nir.gte(0)).And(red.add(nir).gt(0)).And(ndvi.gte(0))
+              return im.select(bands).addBands(ndvi).updateMask(valid)
+          composite=coll.map(prep).median().select(names)
+          # Historical reference: not field truth. Only crop vs other valid land pixels.
+          wc=ee.Image('ESA/WorldCover/v200/2021').select('Map')
+          label=wc.eq(40).rename('label').toInt().updateMask(wc.neq(0))
+          # Spatial holdout: whole 2 km blocks, separated from pilot.
+          xy=ee.Image.pixelCoordinates(ee.Projection('EPSG:32616').atScale(2000))
+          group=xy.select('x').multiply(73856093).add(xy.select('y').multiply(19349663)).abs().mod(10).rename('group').toInt()
+          samples=composite.addBands(label).addBands(group).stratifiedSample(numPoints=1500,classBand='label',region=ref_region,scale=20,seed=42,geometries=False,tileScale=8)
+          train=samples.filter(ee.Filter.lt('group',7))
+          validation=samples.filter(ee.Filter.eq('group',7))
+          test=samples.filter(ee.Filter.gte('group',8))
+          counts={n:s.aggregate_histogram('label').getInfo() for n,s in [('train',train),('validation',validation),('test',test)]}
+          assert all(len(v)==2 for v in counts.values()),counts
+          classifier=ee.Classifier.smileRandomForest(numberOfTrees=100,seed=42).train(features=train,classProperty='label',inputProperties=names)
+          def assess(s):
+              cm=s.classify(classifier).errorMatrix('label','classification',[0,1])
+              return {'matrix':cm.array().getInfo(),'accuracy':cm.accuracy().getInfo(),'producer_accuracy':cm.producersAccuracy().getInfo(),'consumer_accuracy':cm.consumersAccuracy().getInfo()}
+          classified=composite.classify(classifier).rename('class')
+          def hectares(mask):
+              result=ee.Image.pixelArea().divide(10000).updateMask(mask).rename('ha').reduceRegion(reducer=ee.Reducer.sum(),geometry=region,scale=10,crs='EPSG:32616',maxPixels=100000).getInfo().get('ha')
+              return result or 0
+          observed=hectares(classified.mask())
+          cultivated=hectares(classified.eq(1))
+          other=hectares(classified.eq(0))
+          raster_area=hectares(ee.Image.constant(1))
+          report={'status':'experimental_only','source':S2,'dates':{'start':START.isoformat(),'end_exclusive':END.isoformat()},'pilot_scene_ids':coll.filterBounds(region).aggregate_array('system:index').getInfo(),'reference':'ESA WorldCover 2021, historical proxy, not surveyed truth','geometry_area_ha':area,'raster_area_ha':raster_area,'observed_ha':observed,'areas_ha':{'cultivated':cultivated,'noncultivated':other,'no_data':max(0,raster_area-observed)},'class_order':['noncultivated','cultivated'],'sample_counts':counts,'validation':assess(validation),'test':assess(test),'parameters':{'trees':100,'seed':42,'scale_training_m':20,'block_m':2000,'features':names},'note':'Independent GEE annual median with SCL 4/5 and nonnegative NDVI. Different input features, dates and historical labels from MRV; accuracy scores are not a controlled head-to-head comparison. Existing GEE baseline only screens SCL/NDVI and does not estimate cropland class. No modification of carbon model or road-specific mask.'}
+          out=Path('rf-results');out.mkdir(exist_ok=True)
+          (out/'comparison.json').write_text(json.dumps(report,indent=2,allow_nan=False))
+          with (out/'areas.csv').open('w') as f:
+              w=csv.writer(f);w.writerow(['class','hectares']);w.writerows(report['areas_ha'].items())
+          print(json.dumps(report,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: random-forest-earthengine-10ha
+          path: rf-results/
+          if-no-files-found: error
