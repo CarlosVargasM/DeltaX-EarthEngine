@@ -183,7 +183,17 @@ def run():
             previous=current
             d=e
         return {"model":"SQL056 v2","selection":"Independent GEE monthly catalogue; latest scene passing NDVI coverage; no MRV dates","grid":"10 m EPSG:32616 pixel centers","total_pixel_area_ha":total*cell_ha,"geometry_area_ha":area,"coverage_rule":"SCL 4,5; nonnegative NDVI; 70% coverage; exclude negative model outputs; no infilling","months":rows,"note":"SCL masks are preliminary; roads and paths are not separately identified by SCL. No road-specific subtraction or six-indicator audit; common pixels within GEE only. Estimated stock, not certified."}
-    stage("MONTHLY_BIOMASS_CO2",monthly_biomass)
+    monthly_result=stage("MONTHLY_BIOMASS_CO2",monthly_biomass)
+    if monthly_result is not None:
+        def parallel():
+            from random_forest_parallel import run as run_rf
+            run_rf(region,polygon,monthly_result,pixel_grid)
+            return {"output":"rf-parallel/parallel-results.json","original_unchanged":True}
+        stage("RANDOM_FOREST_PARALLEL",parallel)
+    else:
+        from pathlib import Path
+        output=Path("rf-parallel");output.mkdir(exist_ok=True)
+        (output/"parallel-results.json").write_text(json.dumps({"status":"blocked","reason":"Original scene selection unavailable; no RF results fabricated"}))
 
     for label,bands in [("NATURAL_RGB",["B4","B3","B2"]),("FALSE_RGB",["B8","B4","B3"]),("SINGLE_BAND",["B8"])]:
         stage(label,lambda bands=bands:check_png(scene.clip(region),grid,bands))
