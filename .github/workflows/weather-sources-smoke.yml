@@ -1,0 +1,37 @@
+name: San Carlos Dos weather sources parallel smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/weather-sources-smoke.yml', 'pilots/weather_sources_smoke.py']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [satweave, pardig]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install earthengine-api==1.7.55 pillow rasterio shapely numpy xarray zarr gcsfs
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Read historical native weather grid
+        run: python pilots/weather_sources_smoke.py ${{ matrix.source }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weather-smoke-${{ matrix.source }}
+          path: weather-smoke/
+          if-no-files-found: error
