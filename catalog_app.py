@@ -7,6 +7,7 @@ from engine.preview import render
 from engine.statistics import summarize
 from engine.geotiff import export as export_tiff
 import streamlit as st
+from territory_input import area_inputs, confirm_area
 from engine.catalog import providers, datasets, describe
 
 st.title("DeltaX EarthEngine")
@@ -61,9 +62,8 @@ try:
         if data["type"] == "image_collection":
             st.subheader("Consulta de observaciones reales")
             with st.form("territory_query"):
-                st.caption("Rectángulo WGS84; introduce las cuatro coordenadas. No representa por sí mismo una finca.")
-                cols = st.columns(4)
-                bounds = [col.number_input(label, value=None, format="%.6f") for col,label in zip(cols,["Oeste","Sur","Este","Norte"])]
+                st.caption("Consulta por rectángulo WGS84. Un GeoJSON se convierte a su rectángulo envolvente.")
+                geometry, manual = area_inputs()
                 dates = st.columns(2)
                 start = dates[0].date_input("Inicio", value=date.today().replace(day=1))
                 end = dates[1].date_input("Fin", value=date.today())
@@ -75,12 +75,13 @@ try:
                 st.session_state.pop("band_stats", None)
                 st.session_state.pop("tiff_result", None)
                 try:
-                    if any(x is None for x in bounds):
-                        raise ValueError("Completa las cuatro coordenadas")
+                    bounds = confirm_area(geometry, manual)
                     validate(data["id"], bounds, start.isoformat(), end.isoformat(), limit)
                     with st.spinner("Consultando observaciones reales…"):
                         result = search_images(initialize(os.environ.get("GEE_PROJECT_ID")), data["id"], bounds, start.isoformat(), end.isoformat(), limit)
                     st.session_state["territory_result"] = result
+                except ValueError as error:
+                    st.error(str(error))
                 except Exception:
                     st.error("Consulta no completada. Revisa las coordenadas, las fechas y la autorización del servidor.")
             result = st.session_state.get("territory_result")

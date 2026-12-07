@@ -2,6 +2,7 @@
 import os
 from datetime import date
 import streamlit as st
+from territory_input import area_inputs, confirm_area
 import plotly.graph_objects as go
 from engine.query import initialize
 from engine.terrain import terrain, lidar
@@ -9,8 +10,7 @@ from engine.terrain import terrain, lidar
 st.title("DeltaX EarthEngine · Visualización 3D")
 st.caption("Relieve SRTM y observaciones LiDAR GEDI independientes")
 with st.form("terrain"):
-    cols=st.columns(4)
-    bounds=[c.number_input(label,value=None,format="%.6f") for c,label in zip(cols,["Oeste","Sur","Este","Norte"])]
+    geometry, manual = area_inputs()
     n=st.slider("Muestras por lado",8,40,25)
     start=st.date_input("Inicio GEDI",date(2025,1,1))
     end=st.date_input("Fin GEDI",date(2025,12,31))
@@ -19,11 +19,12 @@ with st.form("terrain"):
 if run:
     st.session_state.pop("result_3d",None)
     try:
-        if any(v is None for v in bounds):
-            raise ValueError("Completa las coordenadas")
+        bounds = confirm_area(geometry, manual)
         ee=initialize(os.environ.get("GEE_PROJECT_ID"))
         result=terrain(ee,bounds,n) if mode=="Relieve" else lidar(ee,bounds,start.isoformat(),end.isoformat())
         st.session_state["result_3d"]=(mode,result)
+    except ValueError as error:
+        st.error(str(error))
     except Exception:
         st.error("Consulta no completada. Verifica región, fechas y autorización.")
 if "result_3d" in st.session_state:
