@@ -64,7 +64,12 @@ def pardig_gee(start,end,center):
     p=ee.Geometry.Point([center.x,center.y])
     c=ee.ImageCollection(PARDIG).filterDate(start.isoformat(),end.isoformat()).select("precipitation")
     # Monthly reductions on native grid, mask invalid negative values.
-    c=c.distinct("system:time_start").map(lambda im: im.updateMask(im.gte(0)))
+    # distinct() returns a generic Collection; restore ImageCollection before mapping.
+    c=ee.ImageCollection(c.distinct("system:time_start"))
+    def mask_negative(item):
+        image=ee.Image(item)
+        return image.updateMask(image.gte(0))
+    c=c.map(mask_negative)
     n=c.size().getInfo()
     if not n:
         return 0,0,None
