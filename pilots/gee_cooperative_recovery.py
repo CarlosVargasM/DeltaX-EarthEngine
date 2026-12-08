@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import ee
@@ -78,7 +78,8 @@ def month_report(cooperative, month):
     threshold = float(parameters["min_coverage"])
     limit = int(parameters["catalogue_limit"])
     start = datetime.strptime(month, "%Y-%m").date()
-    end = start.replace(year=start.year + (start.month == 12), month=start.month % 12 + 1)
+    next_month = start.replace(year=start.year + (start.month == 12), month=start.month % 12 + 1)
+    end = min(next_month, datetime.now(timezone.utc).date() + timedelta(days=1))
     results = []
     for key, polygon in groups(original["features"]):
         area_geometry = shape(transform_geom("EPSG:4326", AREA_CRS, polygon))
@@ -138,6 +139,7 @@ def month_report(cooperative, month):
     accepted = [item for item in results if item["status"] == "calculated"]
     report = {
         "cooperative_id": cooperative, "month": month, "geometry_sha256": record["sha256"],
+        "partial": end < next_month, "cutoff": (end - timedelta(days=1)).isoformat(),
         "scope": original["metadata"]["scope"], "model": "SQL056 v2", "source": COLLECTION,
         "comparison": "Independent NDVI-only recovery; no six-index MRV audit or common-support change",
         "status": "calculated" if accepted else ("processing_error" if any(
