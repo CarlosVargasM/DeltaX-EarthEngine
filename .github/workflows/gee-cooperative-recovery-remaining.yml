@@ -13,23 +13,11 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 2
       matrix:
         include:
           - cooperative: SV-03
-            month: '2026-01'
-          - cooperative: SV-03
-            month: '2026-02'
-          - cooperative: SV-03
-            month: '2026-03'
-          - cooperative: SV-03
-            month: '2026-05'
-          - cooperative: SV-03
             month: '2026-09'
-          - cooperative: SV-03
-            month: '2026-12'
-          - cooperative: SV-15
-            month: '2026-01'
           - cooperative: SV-15
             month: '2026-02'
           - cooperative: SV-15
@@ -38,18 +26,6 @@ jobs:
             month: '2026-04'
           - cooperative: SV-15
             month: '2026-05'
-          - cooperative: SV-15
-            month: '2026-07'
-          - cooperative: SV-15
-            month: '2026-08'
-          - cooperative: SV-15
-            month: '2026-09'
-          - cooperative: SV-15
-            month: '2026-10'
-          - cooperative: SV-15
-            month: '2026-11'
-          - cooperative: SV-15
-            month: '2026-12'
     steps:
       - uses: actions/checkout@v4
         with:
