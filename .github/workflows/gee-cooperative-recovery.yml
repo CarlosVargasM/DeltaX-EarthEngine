@@ -1,0 +1,53 @@
+name: Earth Engine recovery comparison for MRV months
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/gee-cooperative-recovery.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cooperative: SV-03
+            month: '2026-04'
+          - cooperative: SV-15
+            month: '2026-06'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5e50a04562ec908e47e19d972ada1a877d244d55
+          path: mrv
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r mrv/requirements.txt earthengine-api==1.7.55
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Compare monthly Sentinel-2 coverage and calculate independent stock
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+          PYTHONPATH: mrv/engine
+          COOPERATIVE: ${{ matrix.cooperative }}
+          MONTH: ${{ matrix.month }}
+        run: python pilots/gee_cooperative_recovery.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gee-cooperative-${{ matrix.cooperative }}-${{ matrix.month }}
+          path: gee-cooperative-results/
+          if-no-files-found: ignore
