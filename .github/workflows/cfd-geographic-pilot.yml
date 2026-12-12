@@ -1,0 +1,29 @@
+name: San Carlos Dos geographic wind pilot
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'cfd/run_geographic_pilot.py'
+      - '.github/workflows/cfd-geographic-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  geographic-wind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install numpy scipy requests rasterio pyproj
+      - name: Run geographic diagnostic
+        run: python cfd/run_geographic_pilot.py
+      - name: Upload geographic data and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: san-carlos-dos-wind-20251201
+          path: cfd-output/
+          if-no-files-found: error
+          retention-days: 14
