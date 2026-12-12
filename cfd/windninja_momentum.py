@@ -34,6 +34,7 @@ def execute(case,mesh,veg,h,momentum=False):
         opts["momentum_flag"]="true"
         opts["number_of_iterations"]=300
         opts["turbulence_output_flag"]="true"
+        opts["write_goog_output"]="true"
         # Momentum mesh selection is governed by WindNinja, not the ASCII output grid.
         opts.pop("mesh_resolution")
         opts.pop("units_mesh_resolution")
@@ -42,7 +43,7 @@ def execute(case,mesh,veg,h,momentum=False):
     (p/"inputs.json").write_text(json.dumps(opts,indent=2))
     run=subprocess.run(args,capture_output=True,text=True,timeout=1200)
     (p/"solver.log").write_text(run.stdout+run.stderr)
-    if run.returncode: raise RuntimeError(f"{case} failed: {run.stderr[-2000:]}")
+    if run.returncode: raise RuntimeError(f"{case} failed: {(run.stdout+run.stderr)[-4000:]}")
     vel=list(p.glob("*vel*.asc")); ang=list(p.glob("*ang*.asc"))
     if len(vel)!=1 or len(ang)!=1: raise RuntimeError(f"{case} missing unique velocity/direction grids: {list(p.iterdir())}")
     with rasterio.open(vel[0]) as ds:
