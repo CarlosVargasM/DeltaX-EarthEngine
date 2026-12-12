@@ -1,0 +1,2 @@
+# Capas por polígono
+Módulo Streamlit local: exportación existente computePixels por envolvente, recorte rasterio con máscara del polígono y huecos, PNG RGBA con PGW y PRJ, TIFF con nodata, estadísticas y área aproximada por centro de píxel. Escalas por capa y rangos explícitos; conserva metadatos STAC oficiales. Solo imágenes de colecciones públicas soportadas por exportador actual, no vectores. GEE autenticado; prueba real pendiente. No cambia MRV.
