@@ -14,7 +14,30 @@ from pyproj import Transformer
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
-LAT,LON=13.771750,-88.198333
+MASTER_URL = 'https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/main/engine/DeltaX-Master-Cooperatives.json'
+COOPERATIVE_ID = 'SV-05'
+
+def master_reference():
+    response = requests.get(MASTER_URL, timeout=30)
+    response.raise_for_status()
+    rows = response.json()
+    if not isinstance(rows, list) or len(rows) != 25 or len({r['id'] for r in rows}) != 25:
+        raise ValueError('Invalid DeltaX cooperative master')
+    cooperative, = (r for r in rows if r['id'] == COOPERATIVE_ID)
+    ref = cooperative['reference']
+    lat, lon = ref['lat'], ref['lon']
+    if not all(type(v) in (int, float) and math.isfinite(v) for v in (lat, lon)) or not (-90 < lat < 90 and -180 <= lon <= 180):
+        raise ValueError('Invalid cooperative reference coordinates')
+    return lat, lon, hashlib.sha256(response.content).hexdigest()
+
+def gee_script():
+    """Generate a fresh standalone Earth Engine Code Editor script from the master."""
+    lat, lon, digest = master_reference()
+    properties = json.dumps(dict(id=COOPERATIVE_ID, lat=lat, lon=lon), allow_nan=False)
+    template = Path(__file__).with_name('san-carlos-dos-inputs.gee.js').read_text(encoding='utf-8')
+    return ('// DeltaX master SHA-256: ' + digest + '\n'
+            + 'var masterCooperatives = ee.FeatureCollection([ee.Feature(null, '
+            + properties + ')]);\n' + template)
 DATE='20251201'
 TILE='Copernicus_DSM_COG_10_N13_00_W089_00_DEM'
 DEM_URL=f'https://copernicus-dem-30m.s3.amazonaws.com/{TILE}/{TILE}.tif'
@@ -42,6 +65,7 @@ def solve(z,dx,east,north,depth=150.):
     return (qx[:,1:]+qx[:,:-1])/(2*h),-(qy[1:,:]+qy[:-1,:])/(2*h),residual
 
 def main():
+    LAT,LON,master_digest=master_reference()
     out=Path('cfd-output');out.mkdir(exist_ok=True)
     # Check numeric core before contacting external data.
     flat=np.zeros((12,12));u,v,r=solve(flat,100,1,0)
@@ -73,7 +97,15 @@ def main():
                 ds.write(arr.astype('float32'),i);ds.set_band_description(i,label)
         hours.append(dict(utc=key,regional_speed_m_s=s,regional_from_deg=d,model_speed_min=float(speed.min()),model_speed_max=float(speed.max()),model_speed_mean=float(speed.mean())))
     if len(hours)!=24: raise RuntimeError(f'Expected 24 complete hourly records; got {len(hours)}')
-    result=dict(status='DIAGNOSTIC_ONLY',date_utc=DATE,reference=[LAT,LON],boundary='Unverified, provisional computational extent only',domain_km=[16,16],grid=[n,n],resolution_m=dx,crs=crs,source_dsm=DEM_URL,source_dsm_sha256=hashlib.sha256(raw).hexdigest(),dsm_elevation_min_m=float(z.min()),dsm_elevation_max_m=float(z.max()),weather_url=response.url,weather_grid_location=weather.get('geometry'),basis_mass_residual=[re,rn],depth_above_max_dsm_m=150,limitations=['Regional wind forcing is coarse MERRA-2 reanalysis, not a local observation','DSM includes vegetation and structures; not explicit canopy/building aerodynamics','Diagnostic depth-integrated model; not 3D CFD or a validated wind forecast'],hours=hours)
+    result=dict(status='DIAGNOSTIC_ONLY',date_utc=DATE,reference=[LAT,LON],cooperative_id=COOPERATIVE_ID,master_sha256=master_digest,boundary='Unverified, provisional computational extent only',domain_km=[16,16],grid=[n,n],resolution_m=dx,crs=crs,source_dsm=DEM_URL,source_dsm_sha256=hashlib.sha256(raw).hexdigest(),dsm_elevation_min_m=float(z.min()),dsm_elevation_max_m=float(z.max()),weather_url=response.url,weather_grid_location=weather.get('geometry'),basis_mass_residual=[re,rn],depth_above_max_dsm_m=150,limitations=['Regional wind forcing is coarse MERRA-2 reanalysis, not a local observation','DSM includes vegetation and structures; not explicit canopy/building aerodynamics','Diagnostic depth-integrated model; not 3D CFD or a validated wind forecast'],hours=hours)
     (out/'report.json').write_text(json.dumps(result,indent=2))
     print(json.dumps(result,indent=2))
-if __name__=='__main__': main()
+if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--gee-script',action='store_true',help='Print a fresh standalone GEE script without running CFD')
+    args=parser.parse_args()
+    if args.gee_script:
+        print(gee_script())
+    else:
+        main()

@@ -1,7 +1,15 @@
 // DeltaX-CFD / San Carlos Dos — geographic input preparation
-// Run in https://code.earthengine.google.com/ with authorized project.
+// Generate fresh input: python cfd/run_geographic_pilot.py --gee-script
+// Paste the generated standalone script into https://code.earthengine.google.com/.
+// The generator supplies masterCooperatives from the canonical DeltaX master.
 // Computational domain is not the cooperative's legal boundary.
-var reference = ee.Geometry.Point([-88.198333,13.771750]);
+if (typeof masterCooperatives === 'undefined') {
+  throw new Error('Generate the standalone script from the DeltaX master first.');
+}
+var cooperative = ee.Feature(masterCooperatives.filter(ee.Filter.eq('id', 'SV-05')).first());
+var reference = ee.Geometry.Point(ee.List([
+  cooperative.getNumber('lon'), cooperative.getNumber('lat')
+]));
 var receivingStation = ee.Geometry.Point([-88.191547,13.777638]);
 var domain = reference.buffer(8000).bounds(1); // temporary 16 km window, NOT a cadastral area
 var cadastralAsset = ''; // replace only with verified full cooperative polygon
