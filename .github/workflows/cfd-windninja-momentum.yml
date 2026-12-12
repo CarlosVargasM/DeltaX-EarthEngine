@@ -1,0 +1,46 @@
+name: WindNinja momentum reference
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'cfd/windninja_momentum.py'
+      - '.github/workflows/cfd-windninja-momentum.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reuse archived geographic inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: san-carlos-dos-wind-20251201
+          path: previous
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 48961301245
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: windninja
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install independent model
+        shell: bash -el {0}
+        run: |
+          conda install -y windninja=3.13.0.1 numpy rasterio
+          mkdir -p windninja-momentum-output
+          conda list --explicit > windninja-momentum-output/environment.txt
+      - name: Run independent mass and momentum cases
+        shell: bash -el {0}
+        run: python cfd/windninja_momentum.py
+      - name: Archive results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windninja-momentum-20251201
+          path: windninja-momentum-output/
+          if-no-files-found: warn
+          retention-days: 14
