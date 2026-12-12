@@ -1,0 +1,46 @@
+name: WindNinja independent reference
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'cfd/windninja_reference.py'
+      - '.github/workflows/cfd-windninja-reference.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reuse archived geographic inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: san-carlos-dos-wind-20251201
+          path: previous
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 48961301245
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: windninja
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install independent model
+        shell: bash -el {0}
+        run: |
+          conda install -y windninja=3.13.0.1 numpy rasterio
+          mkdir -p windninja-output
+          conda list --explicit > windninja-output/environment.txt
+      - name: Run five independent cases
+        shell: bash -el {0}
+        run: python cfd/windninja_reference.py
+      - name: Archive results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windninja-reference-20251201
+          path: windninja-output/
+          if-no-files-found: warn
+          retention-days: 14
