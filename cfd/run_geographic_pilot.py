@@ -24,7 +24,12 @@ def master_reference():
     if not isinstance(rows, list) or len(rows) != 25 or len({r['id'] for r in rows}) != 25:
         raise ValueError('Invalid DeltaX cooperative master')
     cooperative, = (r for r in rows if r['id'] == COOPERATIVE_ID)
-    ref = cooperative['reference']
+    geo = requests.get(MASTER_URL.replace('DeltaX-Master-Cooperatives.json','DeltaX-Master-Geometries.json'), timeout=30)
+    geo.raise_for_status()
+    record = geo.json()['cooperatives'][COOPERATIVE_ID]
+    if record['cooperative_id'] != COOPERATIVE_ID or record['target_ha'] != cooperative['reported_area_ha']:
+        raise ValueError('Geometry reference mismatch')
+    ref = record['reference']
     lat, lon = ref['lat'], ref['lon']
     if not all(type(v) in (int, float) and math.isfinite(v) for v in (lat, lon)) or not (-90 < lat < 90 and -180 <= lon <= 180):
         raise ValueError('Invalid cooperative reference coordinates')
