@@ -88,7 +88,9 @@ def geometry():
 def fetch_band(db,tid,geom,source,asset,im,band):
     import hashlib
     proj=im.select([band]).projection().getInfo()
-    crs=proj["crs"]; a=Affine(*proj["transform"])
+    crs=proj.get("crs") or proj.get("wkt")
+    if not crs: raise ValueError("Missing native CRS: "+str(proj))
+    a=Affine(*proj["transform"])
     gridid=hashlib.sha256(json.dumps([crs,list(a)[:6]]).encode()).hexdigest()
     db.execute("INSERT OR IGNORE INTO grid VALUES(?,?,?)",(gridid,crs,json.dumps(list(a)[:6])))
     # Use source grid exactly. Select cells intersecting polygon, including coarse cells.
@@ -108,7 +110,7 @@ def fetch_band(db,tid,geom,source,asset,im,band):
             aa=a*Affine.translation(x,y)
             b=im.select([band])
             expression=b.unmask(0,False).rename("v").addBands(b.mask().unmask(0,False).rename("valid"))
-            arr=ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},"crsCode":crs}})
+            arr=ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},**({"crsWkt":crs} if not crs.startswith("EPSG:") else {"crsCode":crs})}})
             db.execute("INSERT OR REPLACE INTO variable VALUES(?,?,?,?,?)",(source,asset,band,gridid,str(arr["v"].dtype)))
             rows=[]
             for i in range(h):
@@ -168,10 +170,12 @@ def run(args):
                             db.rollback();failed+=1
                             db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"error",None,None,str(ex)[:2000]));db.commit()
                             print("ERROR",tid,source,asset,band,str(ex)[:400],flush=True)
+                            if "daily_eecu_usage_time" in str(ex): raise
         except Exception as ex:
             failed+=1
             for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","","error",None,None,str(ex)[:2000]))
             db.commit();print("SOURCE_ERROR",source,str(ex)[:400],flush=True)
+            if "daily_eecu_usage_time" in str(ex): break
     print("SQL_INTEGRITY",db.execute("PRAGMA integrity_check").fetchone(),flush=True)
     print("SUMMARY",db.execute("SELECT territory,status,count(*),sum(expected),sum(valid) FROM progress GROUP BY territory,status").fetchall(),flush=True)
     db.close()
