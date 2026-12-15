@@ -68,6 +68,8 @@ jobs:
           for source in era5_land gpm gedi_height gedi_canopy soil_clay soil_sand soil_silt soil_density; do
             gh run download 49511458401 --name "panama-recovery-nov2026-$source" --dir "audit/$source"
           done
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir audit/dem
+          gh run download 49369615283 --name panama-nov2026-worldcover --dir audit/worldcover
           python - <<'PY'
           import sqlite3, pathlib, json, sys
           sys.path.insert(0,'pilots')
@@ -84,6 +86,30 @@ jobs:
                               print('WEATHER_COVERAGE',tid,ref,len(stamps),stamps[0],stamps[-1],[(a,b) for a,b in zip(stamps,stamps[1:]) if b-a!=3600000])
                           except ValueError as exc:
                               print('WEATHER_UNAVAILABLE',tid,str(exc))
+          from panama_cfd_integrated import layer, base
+          from panama_soil_inputs import soil_inputs
+          import numpy as np
+          from shapely.geometry import shape
+          from shapely.ops import transform
+          from shapely import contains_xy
+          from pyproj import Transformer
+          root=pathlib.Path('audit')
+          with base.open_db(root/'dem/panama-dem_copernicus.sqlite') as dem, base.open_db(root/'era5_land/panama-era5_land.sqlite') as met:
+              for tid in NAMES:
+                  try:
+                      ref,w,rows=weather(met,tid)
+                      if ref!=tid:raise ValueError('no local initial ERA5 soil moisture')
+                      w=min(rows,key=lambda r:r['stamp_ms'])
+                      geom=shape(json.loads(dem.execute('SELECT geometry FROM territory WHERE id=?',(tid,)).fetchone()[0]))
+                      geom=transform(Transformer.from_crs('EPSG:4326',base.CRS,always_xy=True).transform,geom)
+                      x0,y0,x1,y1=geom.bounds
+                      xx,yy=np.meshgrid(x0+(np.arange(int(np.ceil((x1-x0)/10)))+.5)*10,y0+(np.arange(int(np.ceil((y1-y0)/10)))+.5)*10)
+                      inside=contains_xy(geom,xx,yy)
+                      cover,_=layer(root/'worldcover/panama-worldcover.sqlite',tid,'Map',xx,yy,inside)
+                      cfg,meta=soil_inputs(root,tid,xx,yy,inside,cover,w)
+                      print('SOIL_INPUT_VALID',tid,json.dumps(meta))
+                  except (ValueError,KeyError,FileNotFoundError) as exc:
+                      print('SOIL_INPUT_UNAVAILABLE',tid,str(exc))
           PY
   integrate:
     if: github.event_name == 'workflow_dispatch'
