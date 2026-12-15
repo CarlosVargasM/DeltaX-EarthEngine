@@ -54,7 +54,7 @@ def layer(path,tid,band,xx,yy,inside):
     a[~inside]=np.nan
     return a,{'band':band,'valid_samples':len(p),'assets':sorted(set(r[0] for r in rows)),'mapping':'nearest native observation inside archived perimeter'}
 
-def prepare(root,tid,dz,top):
+def prepare(root,tid,dz,top,seconds):
     dem=root/'dem/panama-dem_copernicus.sqlite'
     met=root/'weather/panama-era5_land.sqlite'
     with base.open_db(dem) as c:
@@ -79,6 +79,19 @@ def prepare(root,tid,dz,top):
     nz=int(round(top/dz))
     if not np.isclose(nz*dz,top):raise ValueError('vertical levels must share common ceiling')
     with base.open_db(met) as c: reference,w,series=weather(c,tid)
+    # ERA5-Land hourly increments refer to the preceding hour. Keep the
+    # archive chronology, without filling absent or invalid intervals.
+    series=sorted(series,key=lambda row:row['stamp_ms'])
+    w=series[0]; start_ms=w['stamp_ms']-3600000
+    forcing=[]
+    for row in series:
+        start_s=(row['stamp_ms']-3600000-start_ms)/1000
+        if start_s>=seconds:break
+        rain=row.get('total_precipitation_hourly')
+        if rain is None or not np.isfinite(rain) or rain<0 or start_s!=(forcing[-1]['end_s'] if forcing else 0):
+            raise ValueError('missing or invalid archived hourly rainfall; no invented gap filling')
+        forcing.append(dict(start_s=start_s,end_s=start_s+3600,precipitation_kg_m2_s=rain*1000/3600,source_asset=row['asset']))
+    if not forcing or forcing[-1]['end_s']<seconds:raise ValueError('archived hourly rainfall does not cover requested duration')
     u,v,t,td=[w[b] for b in BANDS]
     pressure=w.get('surface_pressure',101325.)
     if not (180<t<350 and 180<td<350 and 50000<pressure<110000):raise ValueError('invalid forcing')
@@ -106,8 +119,13 @@ def prepare(root,tid,dz,top):
     rain_field=np.where(inside[None,:,:],np.full((nz,ny,nx),r),0.)
     skin=w.get('skin_temperature')
     cfg=dict(scenario_id=tid,kind='territorial_input',bed=bed.tolist(),depth=np.zeros_like(bed).tolist(),dx=dx,dz=dz,nz=nz,periodic=[True,True],wind=[u,v],temperature=t,vapor=vapor,rain=rain_field.tolist(),vegetation_lad=lad.tolist())
+    cfg['surface_weather_forcing']=forcing
+    cfg['surface_precipitation_mask']=inside.tolist()
     if skin is not None and 180<=skin<=350:cfg['surface_temperature']=skin
     meta=dict(terrain_native_resolution='Copernicus GLO-30; interpolated computational bed, native DEM preserved separately',domain_top_m=top,territory=tid,name=NAMES[tid],weather_reference=reference,weather_is_local=reference==tid,selected_hour=w,available_hours=series,terrain_samples=len(p),dem_assets=sorted(set(row[0] for row in rows)),crs=base.CRS,origin_easting=x0,origin_northing=y0,elevation_offset_m=offset,dx_m=dx,dz_m=dz,grid_shape=[nz,ny,nx],extrapolated_terrain_cells=int((~np.isfinite(lin)).sum()),source_layers=sources,source_sha256={str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*.sqlite')},model_assumptions={'boundary':'periodic; terrain outside polygon extended from nearest DEM','vegetation':'ERA5 LAI with assumed canopy heights 15 m trees / 2 m low vegetation, mapped by historical WorldCover','rain':'hourly mean precipitation converted to initial rain mixing ratio with assumed fall speed 5 m/s; not continuous forcing','water':'zero initial depth; runoff produced by model precipitation only; historic mapped water is not measured depth','soil':'volumetric moisture and hydrology are contextual layers, not infiltration or groundwater solver','weather':'ERA5 coarse uniform; nearby land cell used if no valid local weather; not forecast'})
+    meta['surface_weather_forcing']=forcing
+    meta['forcing_start_ms']=start_ms
+    meta['model_assumptions']['rain']='Archived hourly ERA5-Land ground precipitation is prescribed within the park; model atmospheric deposition retained separately; initial atmospheric profile remains parameterized'
     return cfg,meta,geom,inside,layers
 
 def figure(run,meta,geom,inside,layers,out):
@@ -200,7 +218,7 @@ def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top,traj
     out.mkdir(parents=True,exist_ok=True)
     trials=[];previous=None
     for dz in vertical_spacings:
-        cfg,meta,geom,inside,layers=prepare(root,tid,dz,domain_top)
+        cfg,meta,geom,inside,layers=prepare(root,tid,dz,domain_top,seconds)
         cfg['trajectory_seed_count']=trajectory_seeds
         meta['trajectory_seed_count']=trajectory_seeds
         dest=out/'vertical_trials'/('dz_'+str(dz))
@@ -220,7 +238,7 @@ def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top,traj
     report={'horizontal_m':10,'trials':trials,'simulated_seconds':seconds,'output_frames':frames,
             'status':'comparisons_reported_no_acceptance_threshold',
             'selected_dz_m':None,'visualized_dz_m':trials[-1]['dz_m'],
-            'limitations':'Initial conditions from one archived weather hour; no time-varying observed forcing; finest trial displayed for comparison, not selected as validated resolution; existing model parameterizations remain'}
+            'limitations':'Time-varying archived hourly surface precipitation; atmospheric wind, thermodynamics and vertical rain initial state still parameterized; finest trial displayed for comparison, not selected as validated resolution'}
     (out/'vertical_convergence.json').write_text(json.dumps(report,indent=2,allow_nan=False))
     print('VERTICAL_CONVERGENCE',json.dumps(report),flush=True)
     for name in ('runs','registry.sqlite','source_provenance.json','archived_layers.npz'):
