@@ -54,7 +54,7 @@ def layer(path,tid,band,xx,yy,inside):
     a[~inside]=np.nan
     return a,{'band':band,'valid_samples':len(p),'assets':sorted(set(r[0] for r in rows)),'mapping':'nearest native observation inside archived perimeter'}
 
-def prepare(root,tid,dz):
+def prepare(root,tid,dz,top):
     dem=root/'dem/panama-dem_copernicus.sqlite'
     met=root/'weather/panama-era5_land.sqlite'
     with base.open_db(dem) as c:
@@ -74,8 +74,8 @@ def prepare(root,tid,dz):
     except Exception:lin=np.full(xx.shape,np.nan)
     bed=np.where(np.isfinite(lin),lin,griddata(p[:,:2],p[:,2],(xx,yy),method='nearest'))
     offset=float(bed.min());bed-=offset
-    # Common model ceiling across nested vertical refinement trials.
-    top=(int(np.ceil(bed.max()/15.))+9)*15.
+    # Shared domain ceiling, supplied by the physical-domain configuration.
+    if not np.isfinite(top) or top<=float(bed.max())+dz/2:raise ValueError('atmospheric domain must extend above terrain')
     nz=int(round(top/dz))
     if not np.isclose(nz*dz,top):raise ValueError('vertical levels must share common ceiling')
     with base.open_db(met) as c: reference,w,series=weather(c,tid)
@@ -193,13 +193,14 @@ def comparison(a,b):
         report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
     return report
 
-def run_refinement(root,tid,out,seconds,frames):
+def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top):
+    if len(vertical_spacings)<2 or not all(np.isfinite(d) and d>0 for d in vertical_spacings) or not all(a>b for a,b in zip(vertical_spacings,vertical_spacings[1:])):raise ValueError('supply at least two strictly refining vertical spacings')
     if type(frames) is not int or frames<2:raise ValueError('at least two output frames required')
     if not np.isfinite(seconds) or seconds<=0:raise ValueError('duration must be finite and positive')
     out.mkdir(parents=True,exist_ok=True)
     trials=[];previous=None
-    for dz in (15.,7.5,3.75):
-        cfg,meta,geom,inside,layers=prepare(root,tid,dz)
+    for dz in vertical_spacings:
+        cfg,meta,geom,inside,layers=prepare(root,tid,dz,domain_top)
         dest=out/'vertical_trials'/('dz_'+str(dz))
         dest.mkdir(parents=True,exist_ok=False)
         (dest/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
@@ -227,5 +228,5 @@ def run_refinement(root,tid,out,seconds,frames):
     build_view(out,root,out/(tid+'-CFD.html'))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);p.add_argument('--frames',type=int,required=True);a=p.parse_args()
-    run_refinement(a.root,a.territory,a.out,a.seconds,a.frames)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);p.add_argument('--frames',type=int,required=True);p.add_argument('--vertical-spacings',type=float,nargs='+',required=True);p.add_argument('--domain-top',type=float,required=True);a=p.parse_args()
+    run_refinement(a.root,a.territory,a.out,a.seconds,a.frames,a.vertical_spacings,a.domain_top)
