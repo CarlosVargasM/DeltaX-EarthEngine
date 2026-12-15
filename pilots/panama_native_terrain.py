@@ -8,17 +8,37 @@ from shapely.geometry import shape
 from shapely.ops import transform
 from shapely import contains_xy
 from pyproj import Transformer
-import panama_cfd_view as source
+import sqlite3
+CRS='EPSG:32617'
+def open_db(path):
+    c=sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)
+    assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+    return c
+def records(c,tid,band):
+    return c.execute("""SELECT o.asset,o.col,o.row,o.value,g.crs,g.transform FROM observation o
+      JOIN grid g ON g.id=o.grid JOIN progress p ON p.territory=o.territory AND p.source=o.source AND p.asset=o.asset AND p.band=o.band
+      WHERE o.territory=? AND o.band=? AND o.valid=1 AND p.status='done'""",(tid,band)).fetchall()
+def points(rows):
+    groups={}
+    for asset,col,row,val,crs,aff in rows:
+        groups.setdefault((crs,aff),[]).append((col+.5,row+.5,val))
+    out=[]
+    for (crs,aff),r in groups.items():
+        a,b,c,d,e,f=json.loads(aff)
+        i,j,v=np.array(r,float).T
+        x,y=Transformer.from_crs(crs,CRS,always_xy=True).transform(a*i+b*j+c,d*i+e*j+f)
+        out.extend(zip(x,y,v))
+    return np.asarray(out,float)
+
 
 def read_native(path,tid,band):
-    source.TID=tid
-    with source.open_db(path) as c:
-        rows=source.records(c,band)
+    with open_db(path) as c:
+        rows=records(c,tid,band)
         geom=shape(json.loads(c.execute('SELECT geometry FROM territory WHERE id=?',(tid,)).fetchone()[0]))
     assert rows, (tid,band)
-    points=source.points(rows)
-    assert np.isfinite(points).all()
-    return points,geom
+    p=points(rows)
+    assert np.isfinite(p).all()
+    return p,geom
 
 def reconstruct(root,meta):
     tid=meta['territory']
@@ -26,7 +46,7 @@ def reconstruct(root,meta):
     wc=root/'worldcover/panama-worldcover.sqlite'
     p,g=read_native(dem,tid,'DEM')
     cover,_=read_native(wc,tid,'Map')
-    g=transform(Transformer.from_crs('EPSG:4326',source.CRS,always_xy=True).transform,g)
+    g=transform(Transformer.from_crs('EPSG:4326',CRS,always_xy=True).transform,g)
     origin=np.array([meta['origin_easting'],meta['origin_northing']])
     # Preserve all measurements in provenance arrays; exact duplicate coordinates
     # are consolidated for triangulation only, with an explicit count.
@@ -79,4 +99,4 @@ def reconstruct(root,meta):
     # This checks preserved elevations before any rendering, not physical CFD accuracy.
     assert np.allclose(mesh[:,2]+meta['elevation_offset_m'],z,rtol=0,atol=1e-9)
     print('NATIVE_RELIEF',json.dumps(summary),flush=True)
-    return dict(vertices=mesh.round(5).tolist(),faces=faces.tolist(),normals=normals.round(6).tolist(),classes=colors.tolist(),cover=np.c_[cxy[vindex],cz,cover[vindex,2]].round(5).tolist(),all_dem=np.c_[p[:,:2]-origin,p[:,2]].round(5).tolist(),all_cover=np.c_[cxy,cover[:,2]].round(5).tolist(),boundaries=boundaries,summary=summary)
+    return dict(vertices=mesh.round(5).tolist(),faces=faces.tolist(),normals=normals.round(6).tolist(),classes=colors.tolist(),cover_faces=np.searchsorted(np.flatnonzero(keep),s).tolist(),cover=np.c_[cxy[vindex],cz,cover[vindex,2]].round(5).tolist(),all_dem=np.c_[p[:,:2]-origin,p[:,2]].round(5).tolist(),all_cover=np.c_[cxy,cover[:,2]].round(5).tolist(),boundaries=boundaries,summary=summary)
