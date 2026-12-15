@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 def pack(a, digits=6):
-    a=np.asarray(a)
+    a=np.asarray(a,dtype=float)
     return np.round(np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.),digits).ravel().tolist()
 
 def export(root,out):
