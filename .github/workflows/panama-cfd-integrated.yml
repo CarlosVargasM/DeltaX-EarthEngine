@@ -18,6 +18,10 @@ on:
         description: Common model ceiling in metres above local terrain datum
         required: true
         type: string
+      trajectory_seeds:
+        description: Trajectory seed count or all eligible cells (no fixed maximum)
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
@@ -35,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 7d73fb232b00ccc2ccc16143293721e7b729123d
+          ref: 4644179b715266f535b5558040f2f312979df0a1
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -56,19 +60,20 @@ jobs:
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
-          CFD_REVISION: 7d73fb232b00ccc2ccc16143293721e7b729123d
+          CFD_REVISION: 4644179b715266f535b5558040f2f312979df0a1
           TERRITORY: ${{ matrix.territory }}
           CFD_SECONDS: ${{ inputs.seconds }}
           CFD_FRAMES: ${{ inputs.frames }}
           CFD_VERTICAL_SPACINGS: ${{ inputs.vertical_spacings }}
           CFD_DOMAIN_TOP: ${{ inputs.domain_top }}
+          CFD_TRAJECTORY_SEEDS: ${{ inputs.trajectory_seeds }}
           CFD_PRESSURE_SOLVER: amg
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
         run: |
           python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
           read -r -a vertical_spacings <<< "$CFD_VERTICAL_SPACINGS"
-          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated --seconds "$CFD_SECONDS" --frames "$CFD_FRAMES" --vertical-spacings "${vertical_spacings[@]}" --domain-top "$CFD_DOMAIN_TOP"
+          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated --seconds "$CFD_SECONDS" --frames "$CFD_FRAMES" --vertical-spacings "${vertical_spacings[@]}" --domain-top "$CFD_DOMAIN_TOP" --trajectory-seeds "$CFD_TRAJECTORY_SEEDS"
           test -s "integrated/$TERRITORY-CFD.html"
       - name: Verify updated viewer in Chromium
         env:
