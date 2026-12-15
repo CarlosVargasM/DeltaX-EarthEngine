@@ -1,4 +1,4 @@
-name: Panama numeric November 2026
+name: Panama numeric recovery November 2026
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,7 @@ on:
     paths: ['.github/workflows/panama-numeric.yml']
 permissions:
   contents: read
+  actions: read
   id-token: write
 jobs:
   extract:
@@ -13,9 +14,9 @@ jobs:
     timeout-minutes: 330
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
-        source: [dem_copernicus, dem_srtm, dem_nasa, dem_alos, hydro, surface_water, forest, worldcover, population, soil_carbon, soil_density, soil_sand, soil_silt, soil_clay, soil_ph, soil_nitrogen, soil_cec, soil_fragments, soil_stock, era5_land, era5_daily, chirps, gpm, s2_l1, s2_l2, s2_cloud, s1, landsat8, landsat9, dynamic_world, gedi_biomass, gedi_height, gedi_canopy, modis_lst, modis_veg, modis_lai, modis_gpp, modis_et, modis_fire, smap, s5_co, s5_no2, s5_so2, s5_ch4, s5_o3, s5_hcho, s5_aerosol, s5_aerosol_height, s5_cloud, lights, sea_temp]
+        source: [soil_carbon, soil_density, soil_sand, soil_silt, soil_clay, soil_ph, soil_nitrogen, soil_cec, soil_fragments, soil_stock, s2_l1, s2_l2, era5_land, gpm, s2_cloud, s1, landsat8, landsat9, dynamic_world, gedi_biomass, gedi_height, gedi_canopy, modis_lst, modis_veg, modis_lai, modis_gpp, modis_et, modis_fire, smap, s5_co, s5_no2, s5_so2, s5_ch4, s5_o3, s5_hcho, s5_aerosol, s5_aerosol_height, s5_cloud, lights, sea_temp, chirps, era5_daily]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,6 +30,14 @@ jobs:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Restore immutable prior SQL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49369615283 --name "panama-nov2026-${{ matrix.source }}" --dir baseline
+          test -s "baseline/panama-${{ matrix.source }}.sqlite"
+          cp "baseline/panama-${{ matrix.source }}.sqlite" "panama-${{ matrix.source }}.sqlite"
+          python -c 'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); assert d.execute("PRAGMA integrity_check").fetchone()==("ok",); print("BASELINE_VALID",d.execute("SELECT count(*) FROM observation WHERE valid=1").fetchone()[0])' "panama-${{ matrix.source }}.sqlite"
       - name: Extract numeric data only
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
@@ -36,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: panama-nov2026-${{ matrix.source }}
+          name: panama-recovery-nov2026-${{ matrix.source }}
           path: panama-*.sqlite
           retention-days: 90
           if-no-files-found: warn
