@@ -12,7 +12,7 @@ function initNative(){
  $("relief").textContent="DEM: "+S.dem_min_m.toFixed(1)+"–"+S.dem_max_m.toFixed(1)+" m s. n. m. · desnivel "+S.relief_m.toFixed(1)+" m · escala 1:1";
  $("error").textContent=S.worldcover_not_draped?"Cobertura sin DEM: "+S.worldcover_not_draped+" muestras conservadas":"Cobertura georreferenciada";
  const info=document.createElement("p");
- info.textContent="Volumen de lluvia CFD: celdas > 1e-9 kg/kg; máximo "+(D.maxRain*1000).toPrecision(3)+" g/kg. Agua: superficie CFD sobre DEM, profundidad máxima "+D.maxDepth.toPrecision(3)+" m. No es radar; resolución CFD "+dx+" m.";
+ info.textContent="Volumen de lluvia CFD: todas las celdas con concentración positiva; máximo "+(D.maxRain*1000).toPrecision(3)+" g/kg. Agua: superficie CFD sobre DEM, profundidad máxima "+D.maxDepth.toPrecision(3)+" m. No es radar; resolución CFD "+dx+" m.";
  $("legend").append(info);
  $("fullscreen").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(e=>$("error").textContent=e.message)};
 }
@@ -72,7 +72,7 @@ function drawComputedWater(f){
  for(let i=0;i<N;i++){
    if(!D.inside[i])continue;
    const h=scalar(f,"depth",i);
-   if(!Number.isFinite(h)||h<=1e-8)continue;
+   if(!Number.isFinite(h)||h<=0)continue;
    const z=D.bed[i]+h,x=(i%D.nx)*dx,y=Math.floor(i/D.nx)*dx;
    // Clip each native triangle to the original CFD cell and the free
    // surface. Interpolate only within the observed native mesh.
@@ -96,7 +96,7 @@ function drawComputedWater(f){
      }
      if(poly.length<3)continue;
      const p=poly.map(v=>project(v[0],v[1],z));
-     polygons.push({p,depth:p.reduce((a,v)=>a+v[2],0)/p.length,alpha:.24+.42*Math.min(1,h/Math.max(D.maxDepth,1e-8))});
+     polygons.push({p,depth:p.reduce((a,v)=>a+v[2],0)/p.length,alpha:.24+.42*Math.min(1,h/D.maxDepth)});
    }
  }
  polygons.sort((a,b)=>a.depth-b.depth);
@@ -108,10 +108,10 @@ function drawComputedWater(f){
 // mixing ratio; it is not radar reflectivity, nor an invented rain cloud.
 function drawRainVolume(f){
  if(!(D.maxRain>0))return;
- const faces=[],threshold=1e-9;
+ const faces=[];
  for(let i=0;i<M;i++){
    if(!D.mask[i]||!D.inside[i%N])continue;
-   const r=scalar(f,"rain",i);if(!Number.isFinite(r)||r<=threshold)continue;
+   const r=scalar(f,"rain",i);if(!Number.isFinite(r)||r<=0)continue;
    const k=Math.floor(i/N),j=Math.floor((i%N)/D.nx),l=i%D.nx,x=l*dx,y=j*dx,z=k*dz;
    const ground=nativeHeight(x+dx/2,y+dx/2);
    if(ground===null||z+dz<=ground)continue;
