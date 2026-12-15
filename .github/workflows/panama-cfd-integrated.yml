@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 36aef8fd0c853f8df0b5bac97af9104ab928aa39
+          ref: 0c461e92e46c9588b53bfc031752bc0dcc42504d
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -57,6 +57,7 @@ jobs:
           python -m pip install numpy==2.3.5 scipy==1.17.0 pyamg pytest pyproj shapely plotly
           python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
           python -m py_compile pilots/panama_cfd_integrated.py pilots/panama_cfd_dynamic.py pilots/panama_native_view.py
+          python -m py_compile pilots/panama_soil_inputs.py
           node --check pilots/panama_native_render.js
       - name: Inspect existing archives without new satellite requests
         env:
@@ -98,7 +99,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 36aef8fd0c853f8df0b5bac97af9104ab928aa39
+          ref: 0c461e92e46c9588b53bfc031752bc0dcc42504d
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -116,10 +117,13 @@ jobs:
           for source in worldcover hydro surface_water forest; do
             gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
           done
+          for source in soil_sand soil_clay soil_silt soil_density; do
+            gh run download 49511458401 --name "panama-recovery-nov2026-$source" --dir "baseline/$source"
+          done
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
-          CFD_REVISION: 36aef8fd0c853f8df0b5bac97af9104ab928aa39
+          CFD_REVISION: 0c461e92e46c9588b53bfc031752bc0dcc42504d
           TERRITORY: ${{ matrix.territory }}
           CFD_SECONDS: ${{ inputs.seconds }}
           CFD_FRAMES: ${{ inputs.frames }}
