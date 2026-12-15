@@ -6,7 +6,8 @@ import numpy as np
 
 def pack(a, digits=6):
     a=np.asarray(a,dtype=float)
-    return np.round(np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.),digits).ravel().tolist()
+    a=np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.)
+    return (a if digits is None else np.round(a,digits)).ravel().tolist()
 
 def export(root,out):
     meta=json.loads((root/'source_provenance.json').read_text())
@@ -34,7 +35,7 @@ def export(root,out):
         data['historicWater']=pack(f['surface_water'])
     for path in files:
         with np.load(path) as f:
-            data['frames'].append(dict(t=float(f['time_s']),wind=pack(f['wind_velocity_m_s']),water=pack(f['water_velocity_m_s'],10),depth=pack(f['water_depth_m'],10),rain=pack(f['rain_kg_kg'],10),precip=pack(f['precipitation_mm_h']),temp=pack(f['temperature_K'],4)))
+            data['frames'].append(dict(t=float(f['time_s']),wind=pack(f['wind_velocity_m_s']),water=pack(f['water_velocity_m_s'],None),depth=pack(f['water_depth_m'],None),rain=pack(f['rain_kg_kg'],None),precip=pack(f['precipitation_mm_h'],None),temp=pack(f['temperature_K'],4)))
     data['meta']={k:meta.get(k) for k in ['territory','name','selected_hour','weather_reference','weather_is_local','model_assumptions']}
     data['maxWind']=max(float(np.linalg.norm(np.array(f['wind']).reshape(3,-1),axis=0).max()) for f in data['frames'])
     data['maxWater']=max(float(np.linalg.norm(np.array(f['water']).reshape(2,-1),axis=0).max()) for f in data['frames'])
