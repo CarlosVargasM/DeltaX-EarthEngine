@@ -1,0 +1,70 @@
+name: Panama CFD integrated three territories
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/panama-cfd-integrated.yml'
+      - 'pilots/panama_cfd_integrated.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        territory: [PA-PNM-01, PA-ANCON-01, PA-BIOMUSEO-01]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-ClimateIntelligence
+          ref: 6755ceaa4c55ad3f24f741755adb3ebbc257f960
+          path: shared-cfd
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install runtime dependencies
+        run: python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj shapely plotly
+      - name: Recover existing numerical SQL backups (no GEE requests)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
+          gh run download 49511458401 --name panama-recovery-nov2026-era5_land --dir baseline/weather
+          for source in worldcover hydro surface_water forest; do
+            gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
+          done
+      - name: Execute territorial CFD and render integrated scene
+        env:
+          PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
+          CFD_REVISION: 6755ceaa4c55ad3f24f741755adb3ebbc257f960
+          TERRITORY: ${{ matrix.territory }}
+        run: |
+          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated
+          test -s "integrated/$TERRITORY-CFD.html"
+      - name: Retain interactive 3D viewer
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFD-3D-${{ matrix.territory }}
+          path: |
+            integrated/*-CFD.html
+            integrated/source_provenance.json
+          retention-days: 90
+      - name: Retain numerical results and independent SQL
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFD-numeric-${{ matrix.territory }}
+          path: |
+            integrated/runs/
+            integrated/registry.sqlite
+            integrated/source_provenance.json
+            integrated/archived_layers.npz
+          retention-days: 90
