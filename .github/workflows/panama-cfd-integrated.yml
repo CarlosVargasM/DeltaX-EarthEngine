@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 7bdc41fea8b4828a3e8976c97465ec7d35089335
+          ref: dd79162f7015fdfb13eaed5b70db1bb91363d201
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -45,7 +45,7 @@ jobs:
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
-          CFD_REVISION: 7bdc41fea8b4828a3e8976c97465ec7d35089335
+          CFD_REVISION: dd79162f7015fdfb13eaed5b70db1bb91363d201
           TERRITORY: ${{ matrix.territory }}
           CFD_SECONDS: ${{ inputs.seconds }}
           CFD_PRESSURE_SOLVER: amg
