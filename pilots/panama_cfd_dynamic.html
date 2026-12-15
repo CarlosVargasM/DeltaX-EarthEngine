@@ -26,7 +26,7 @@ function init(){let f=pair(t);for(const [arr,kind,n] of particleTargets()){arr.l
 function refill(arr,kind,f,n){if(arr.length<n){for(let i=0,missing=n-arr.length;i<missing;i++){const p=seed(kind,f);if(p)arr.push(p)}}}
 function update(arr,kind,f,dt){for(let i=arr.length-1;i>=0;i--){let p=arr[i],q=null;const old={x:p.x,y:p.y,z:p.z};if(kind==="wind"){let v=windAt(p,f);if(v){p.speed=Math.hypot(...v);q={x:p.x+v[0]*dt,y:p.y+v[1]*dt,z:p.z+v[2]*dt};if(!windAt(q,f))q=null}}
 else if(kind==="water"){let v=waterAt(p,f);if(v){let mult=waterFactor;q={x:p.x+v[0]*dt*mult,y:p.y+v[1]*dt*mult,z:v[2]};let next=waterAt(q,f);if(next)q.z=next[2];else q=null}}
-else{let j=idx(p.x,p.y,p.z);if(j>=0&&scalar(f,"rain",j)>0){let v=windAt(p,f);if(v){q={x:p.x+v[0]*dt,y:p.y+v[1]*dt,z:p.z+(v[2]-5)*dt};let k=idx(q.x,q.y,q.z);if(k<0||!D.mask[k]||scalar(f,"rain",k)<=0)q=null}}}
+else{let j=idx(p.x,p.y,p.z);if(j>=0&&scalar(f,"rain",j)>0){let v=windAt(p,f);if(v){q={x:p.x+v[0]*dt,y:p.y+v[1]*dt,z:p.z+(v[2]-(f[0].fall&&f[1].fall?scalar(f,"fall",j):5))*dt};let k=idx(q.x,q.y,q.z);if(k<0||!D.mask[k]||scalar(f,"rain",k)<=0)q=null}}}
 if(q){p.trail.push(old);if(p.trail.length>13)p.trail.shift();Object.assign(p,q);if(Math.hypot(q.x-old.x,q.y-old.y,q.z-old.z)>1e-10)advances++}else{const fresh=seed(kind,f);if(fresh)arr[i]=fresh;else arr.splice(i,1)}}}
 function resize(){const r=c.getBoundingClientRect(),d=(devicePixelRatio||1);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0)}
 addEventListener("resize",resize);resize();
