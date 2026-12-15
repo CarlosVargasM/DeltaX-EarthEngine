@@ -11,6 +11,9 @@ function nativeHeight(x,y){for(const i of bins.get(Math.floor(x/binSize)+","+Mat
 function initNative(){
  $("relief").textContent="DEM: "+S.dem_min_m.toFixed(1)+"–"+S.dem_max_m.toFixed(1)+" m s. n. m. · desnivel "+S.relief_m.toFixed(1)+" m · escala 1:1";
  $("error").textContent=S.worldcover_not_draped?"Cobertura sin DEM: "+S.worldcover_not_draped+" muestras conservadas":"Cobertura georreferenciada";
+ const info=document.createElement("p");
+ info.textContent="Volumen de lluvia CFD: celdas > 1e-9 kg/kg; máximo "+(D.maxRain*1000).toPrecision(3)+" g/kg. Agua: superficie CFD sobre DEM, profundidad máxima "+D.maxDepth.toPrecision(3)+" m. No es radar; resolución CFD "+dx+" m.";
+ $("legend").append(info);
  $("fullscreen").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(e=>$("error").textContent=e.message)};
 }
 function fitNative(){
@@ -58,4 +61,72 @@ function terrain(f){
  let meters=scale>1?100:scale>.3?200:500,bar=meters*scale,x=W-20-bar,y=H-110;g.strokeStyle="#d9e5e8";g.lineWidth=2;g.beginPath();g.moveTo(x,y-4);g.lineTo(x,y);g.lineTo(x+bar,y);g.lineTo(x+bar,y-4);g.stroke();g.font="11px monospace";g.fillStyle="#d9e5e8";g.fillText(meters+" m (horizontal)",x,y-8);
  }
  ctx.drawImage(terrainCanvas,0,0,W,H);
+ if($("water").checked) drawComputedWater(f);
+ if($("rain").checked) drawRainVolume(f);
+}
+// Display water at the CFD free-surface elevation, only where it exceeds
+// the native DEM. Do not lift the native terrain or invent a wet surface.
+// The resolution of this field is the CFD grid, not the DEM.
+function drawComputedWater(f){
+ const polygons=[];
+ for(let i=0;i<N;i++){
+   if(!D.inside[i])continue;
+   const h=scalar(f,"depth",i);
+   if(!Number.isFinite(h)||h<=1e-8)continue;
+   const z=D.bed[i]+h,x=(i%D.nx)*dx,y=Math.floor(i/D.nx)*dx;
+   // Clip each native triangle to the original CFD cell and the free
+   // surface. Interpolate only within the observed native mesh.
+   const candidates=new Set();
+   for(let bx=Math.floor(x/binSize);bx<=Math.floor((x+dx)/binSize);bx++)
+     for(let by=Math.floor(y/binSize);by<=Math.floor((y+dx)/binSize);by++)
+       for(const j of bins.get(bx+","+by)||[])candidates.add(j);
+   for(const j of candidates){
+     let poly=F[j].map(k=>V[k].slice());
+     const clip=(pts,axis,limit,sign)=>{
+       const result=[];
+       for(let k=0;k<pts.length;k++){
+         const a=pts[k],b=pts[(k+1)%pts.length],da=sign*(a[axis]-limit),db=sign*(b[axis]-limit);
+         if(da>=0)result.push(a);
+         if((da>=0)!==(db>=0)){const t=da/(da-db);result.push(a.map((v,l)=>v+t*(b[l]-v)))}
+       }
+       return result;
+     };
+     for(const [axis,limit,sign] of [[0,x,1],[0,x+dx,-1],[1,y,1],[1,y+dx,-1],[2,z,-1]]){
+       poly=clip(poly,axis,limit,sign);if(poly.length<3)break;
+     }
+     if(poly.length<3)continue;
+     const p=poly.map(v=>project(v[0],v[1],z));
+     polygons.push({p,depth:p.reduce((a,v)=>a+v[2],0)/p.length,alpha:.24+.42*Math.min(1,h/Math.max(D.maxDepth,1e-8))});
+   }
+ }
+ polygons.sort((a,b)=>a.depth-b.depth);
+ ctx.save();
+ for(const {p,alpha} of polygons){ctx.fillStyle="rgba(40,172,204,"+alpha+")";ctx.beginPath();p.forEach((v,k)=>k?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fill()}
+ ctx.restore();
+}
+// Each translucent box is an actual CFD cell with positive liquid rain
+// mixing ratio; it is not radar reflectivity, nor an invented rain cloud.
+function drawRainVolume(f){
+ if(!(D.maxRain>0))return;
+ const faces=[],threshold=1e-9;
+ for(let i=0;i<M;i++){
+   if(!D.mask[i]||!D.inside[i%N])continue;
+   const r=scalar(f,"rain",i);if(!Number.isFinite(r)||r<=threshold)continue;
+   const k=Math.floor(i/N),j=Math.floor((i%N)/D.nx),l=i%D.nx,x=l*dx,y=j*dx,z=k*dz;
+   const ground=nativeHeight(x+dx/2,y+dx/2);
+   if(ground===null||z+dz<=ground)continue;
+   const base=Math.max(z,ground),top=z+dz;
+   const p=[[x,y,base],[x+dx,y,base],[x+dx,y+dx,base],[x,y+dx,base],[x,y,top],[x+dx,y,top],[x+dx,y+dx,top],[x,y+dx,top]].map(v=>project(...v));
+   const strength=Math.sqrt(Math.min(1,r/D.maxRain));
+   for(const ids of [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]]){
+     const q=ids.map(k=>p[k]);
+     faces.push({q,depth:q.reduce((a,v)=>a+v[2],0)/q.length,alpha:.025+.13*strength,hue:210-35*strength});
+   }
+ }
+ faces.sort((a,b)=>a.depth-b.depth);
+ ctx.save();
+ for(const {q,alpha,hue} of faces){
+   ctx.fillStyle="hsla("+hue+",85%,64%,"+alpha+")";ctx.beginPath();q.forEach((v,k)=>k?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fill();
+ }
+ ctx.restore();
 }
