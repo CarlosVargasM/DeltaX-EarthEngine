@@ -1,5 +1,11 @@
 name: Panama CFD integrated three territories
 on:
+  push:
+    branches: [fix/remove-unapproved-cfd-threshold]
+    paths:
+      - '.github/workflows/panama-cfd-integrated.yml'
+      - 'pilots/panama_cfd*'
+      - 'pilots/panama_native*'
   workflow_dispatch:
     inputs:
       seconds:
@@ -26,7 +32,60 @@ permissions:
   contents: read
   actions: read
 jobs:
+  validate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-ClimateIntelligence
+          ref: 36aef8fd0c853f8df0b5bac97af9104ab928aa39
+          path: shared-cfd
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify physical engine regression tests and syntax
+        env:
+          CFD_PRESSURE_SOLVER: amg
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pyamg pytest pyproj shapely plotly
+          python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
+          python -m py_compile pilots/panama_cfd_integrated.py pilots/panama_cfd_dynamic.py pilots/panama_native_view.py
+          node --check pilots/panama_native_render.js
+      - name: Inspect existing archives without new satellite requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
+        run: |
+          set -euo pipefail
+          for source in era5_land gpm gedi_height gedi_canopy soil_clay soil_sand soil_silt soil_density; do
+            gh run download 49511458401 --name "panama-recovery-nov2026-$source" --dir "audit/$source"
+          done
+          python - <<'PY'
+          import sqlite3, pathlib, json, sys
+          sys.path.insert(0,'pilots')
+          from panama_cfd_integrated import weather, NAMES
+          for p in pathlib.Path('audit').rglob('*.sqlite'):
+              with sqlite3.connect(p) as c:
+                  print('ARCHIVE',p.name,c.execute('PRAGMA integrity_check').fetchone())
+                  print('VALID_COUNTS',c.execute('SELECT territory,band,count(*) FROM observation WHERE valid=1 GROUP BY territory,band').fetchall())
+                  if 'era5_land' in p.name:
+                      for tid in NAMES:
+                          try:
+                              ref,w,rows=weather(c,tid)
+                              stamps=sorted(r['stamp_ms'] for r in rows)
+                              print('WEATHER_COVERAGE',tid,ref,len(stamps),stamps[0],stamps[-1],[(a,b) for a,b in zip(stamps,stamps[1:]) if b-a!=3600000])
+                          except ValueError as exc:
+                              print('WEATHER_UNAVAILABLE',tid,str(exc))
+          PY
   integrate:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -39,7 +98,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 30cd8027a97942f43c24f52a5ff975a6b850736e
+          ref: 36aef8fd0c853f8df0b5bac97af9104ab928aa39
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -60,7 +119,7 @@ jobs:
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
-          CFD_REVISION: 30cd8027a97942f43c24f52a5ff975a6b850736e
+          CFD_REVISION: 36aef8fd0c853f8df0b5bac97af9104ab928aa39
           TERRITORY: ${{ matrix.territory }}
           CFD_SECONDS: ${{ inputs.seconds }}
           CFD_FRAMES: ${{ inputs.frames }}
