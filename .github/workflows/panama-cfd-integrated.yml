@@ -2,7 +2,7 @@ name: Panama CFD integrated three territories
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'fix/panama-cfd-native10']
     paths:
       - '.github/workflows/panama-cfd-integrated.yml'
       - 'pilots/panama_cfd_integrated.py'
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        territory: [PA-PNM-01, PA-ANCON-01, PA-BIOMUSEO-01]
+        territory: ${{ fromJSON(github.ref_name == 'fix/panama-cfd-native10' && '["PA-BIOMUSEO-01"]' || '["PA-PNM-01","PA-ANCON-01","PA-BIOMUSEO-01"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +42,11 @@ jobs:
           for source in worldcover hydro surface_water forest; do
             gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
           done
+      - name: Restore rejected Biomuseo refinement evidence without recomputation
+        if: github.ref_name == 'fix/panama-cfd-native10'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 49631103809 --name CFD-10m-refinement-PA-BIOMUSEO-01 --dir prior-refinement
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
@@ -52,7 +57,12 @@ jobs:
           OMP_NUM_THREADS: '1'
         run: |
           python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
-          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated
+          python -m py_compile pilots/panama_cfd_integrated.py
+          args=()
+          if [[ "${GITHUB_REF_NAME}" == "fix/panama-cfd-native10" ]]; then
+            args+=(--resume-from prior-refinement)
+          fi
+          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated "${args[@]}"
           test -s "integrated/$TERRITORY-CFD.html"
       - name: Verify updated viewer in Chromium
         env:

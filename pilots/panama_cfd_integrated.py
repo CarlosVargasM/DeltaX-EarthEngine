@@ -193,10 +193,56 @@ def comparison(a,b):
         report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
     return report
 
-def run_refinement(root,tid,out):
+def recover_refinement(root,tid,resume):
+    """Reuse immutable numerical evidence; reject different inputs or solver revision."""
+    import os
+    report=json.loads((resume/'vertical_convergence.json').read_text())
+    trials=report['trials']
+    if report['status']!='not_converged' or report['horizontal_m']!=10 or report['relative_rms_threshold']!=.05:
+        raise ValueError('resume requires rejected 10 m convergence evidence')
+    if [t['dz_m'] for t in trials]!=[15.,7.5,3.75]:
+        raise ValueError('unexpected archived refinement sequence')
+    source_hashes={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*.sqlite')}
+    previous=None
+    for trial in trials:
+        dest=resume/'vertical_trials'/('dz_'+str(trial['dz_m']))
+        meta=json.loads((dest/'source_provenance.json').read_text())
+        if meta['territory']!=tid or meta['source_sha256']!=source_hashes or meta['dx_m']!=10 or meta['dz_m']!=trial['dz_m'] or meta['grid_shape']!=trial['grid_shape']:
+            raise ValueError('archived input provenance differs')
+        run=dest/'runs'/trial['run_id']
+        manifest=json.loads((run/'manifest.json').read_text())
+        if manifest['run_id']!=trial['run_id'] or manifest['scenario_id']!=tid or manifest['source_revision']!=os.environ.get('CFD_REVISION','local') or manifest['diagnostics']!=trial['numerical'] or not trial['numerical']['numerical_acceptance'] or not np.isclose(trial['numerical']['simulated_seconds'],30.):
+            raise ValueError('archived solver evidence differs')
+        with sqlite3.connect((dest/'registry.sqlite').resolve().as_uri()+'?mode=ro',uri=True) as con:
+            if con.execute('PRAGMA integrity_check').fetchone()[0]!='ok':
+                raise ValueError('archived CFD SQL invalid')
+            assets=con.execute('SELECT relative_path,sha256,bytes FROM cfd_run_assets WHERE run_id=?',(trial['run_id'],)).fetchall()
+        if sorted(assets)!=sorted((a['relative_path'],a['sha256'],a['bytes']) for a in manifest['assets']):
+            raise ValueError('archived CFD manifest and SQL differ')
+        for name,sha,size in assets:
+            p=run/name
+            if p.stat().st_size!=size or hashlib.sha256(p.read_bytes()).hexdigest()!=sha:
+                raise ValueError('archived CFD asset integrity failed')
+        with np.load(dest/'archived_layers.npz') as layers:
+            inside=layers['inside']
+        last=sorted(run.glob('frame_*.npz'))[-1]
+        current=final_metrics(last,inside)
+        if previous is not None:
+            recalculated=comparison(previous,current)
+            if any(not np.isclose(v['relative'],trial['comparison_with_previous'][k]['relative'],rtol=1e-10,atol=1e-12) for k,v in recalculated.items()):
+                raise ValueError('archived convergence metrics differ')
+        previous=current
+    return trials,previous
+
+def run_refinement(root,tid,out,resume=None):
     out.mkdir(parents=True,exist_ok=True)
     trials=[];previous=None
-    for dz in (15.,7.5,3.75):
+    levels=(15.,7.5,3.75)
+    if resume is not None:
+        trials,previous=recover_refinement(root,tid,resume)
+        levels=(1.875,.9375)
+        print('RESUMED_VERIFIED_TRIALS',len(trials),'territory',tid,flush=True)
+    for dz in levels:
         cfg,meta,geom,inside,layers=prepare(root,tid,dz)
         dest=out/'vertical_trials'/('dz_'+str(dz))
         dest.mkdir(parents=True,exist_ok=False)
@@ -211,12 +257,15 @@ def run_refinement(root,tid,out):
         trial={'dz_m':dz,'grid_shape':meta['grid_shape'],'run_id':result['run_id'],'numerical':result['diagnostics']}
         if previous is not None:trial['comparison_with_previous']=comparison(previous,current)
         trials.append(trial);previous=current
-        (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress'},indent=2,allow_nan=False))
+        (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress','prior_evidence_run':49631103809 if resume is not None else None},indent=2,allow_nan=False))
+        if resume is not None and all(v['relative']<=.05 for v in trial['comparison_with_previous'].values()):
+            break
     pair=trials[-1]['comparison_with_previous']
     accepted=all(v['relative']<=.05 for v in pair.values())
     report={'horizontal_m':10,'trials':trials,'relative_rms_threshold':.05,
             'status':'converged_screening' if accepted else 'not_converged',
             'selected_dz_m':trials[-1]['dz_m'] if accepted else None,
+            'prior_evidence_run':49631103809 if resume is not None else None,
             'limitations':'30 s numerical screening at one archived weather hour, not observational or physical validation; no observed vertical rain profile; existing model parameterizations remain'}
     (out/'vertical_convergence.json').write_text(json.dumps(report,indent=2,allow_nan=False))
     print('VERTICAL_CONVERGENCE',json.dumps(report),flush=True)
@@ -228,5 +277,5 @@ def run_refinement(root,tid,out):
     build_view(out,root,out/(tid+'-CFD.html'))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    run_refinement(a.root,a.territory,a.out)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--resume-from',type=Path);a=p.parse_args()
+    run_refinement(a.root,a.territory,a.out,a.resume_from)
