@@ -113,19 +113,22 @@ def prepare(root,tid,dz,top,seconds):
             thickness=np.maximum(0,np.minimum(z+dz/2,height)-np.maximum(z-dz/2,0))
             lad+=mask[None,:,:]*lai/height*thickness/dz*(z>=0)
     rain=w.get('total_precipitation_hourly')
-    # Initial rain mixing ratio from hourly mean flux, assumed terminal velocity 5 m/s.
-    # Uniform column is an explicit scenario assumption; no observed vertical rain distribution.
-    r=0. if rain is None else max(0.,rain)*1000/3600/(1.225*5.)
+    # Invert the Kessler bulk flux relation rho*q*terminal_velocity(q).
+    # This initial column is modeled from the surface flux, NOT a measured profile.
+    rho=1.225; exponent=.1364
+    coefficient=36.34*(.001*rho)**exponent*(rho/1.16)**(-.5)
+    flux=0. if rain is None else max(0.,rain)*1000/3600
+    r=(flux/(rho*coefficient))**(1/(1+exponent))
     rain_field=np.where(inside[None,:,:],np.full((nz,ny,nx),r),0.)
     skin=w.get('skin_temperature')
-    cfg=dict(scenario_id=tid,kind='territorial_input',bed=bed.tolist(),depth=np.zeros_like(bed).tolist(),dx=dx,dz=dz,nz=nz,periodic=[True,True],wind=[u,v],temperature=t,vapor=vapor,rain=rain_field.tolist(),vegetation_lad=lad.tolist())
+    cfg=dict(scenario_id=tid,kind='territorial_input',bed=bed.tolist(),depth=np.zeros_like(bed).tolist(),dx=dx,dz=dz,nz=nz,periodic=[True,True],wind=[u,v],temperature=t,vapor=vapor,rain=rain_field.tolist(),rain_fall_speed=None,vegetation_lad=lad.tolist())
     cfg['surface_weather_forcing']=forcing
     cfg['surface_precipitation_mask']=inside.tolist()
     if skin is not None and 180<=skin<=350:cfg['surface_temperature']=skin
     meta=dict(terrain_native_resolution='Copernicus GLO-30; interpolated computational bed, native DEM preserved separately',domain_top_m=top,territory=tid,name=NAMES[tid],weather_reference=reference,weather_is_local=reference==tid,selected_hour=w,available_hours=series,terrain_samples=len(p),dem_assets=sorted(set(row[0] for row in rows)),crs=base.CRS,origin_easting=x0,origin_northing=y0,elevation_offset_m=offset,dx_m=dx,dz_m=dz,grid_shape=[nz,ny,nx],extrapolated_terrain_cells=int((~np.isfinite(lin)).sum()),source_layers=sources,source_sha256={str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*.sqlite')},model_assumptions={'boundary':'periodic; terrain outside polygon extended from nearest DEM','vegetation':'ERA5 LAI with assumed canopy heights 15 m trees / 2 m low vegetation, mapped by historical WorldCover','rain':'hourly mean precipitation converted to initial rain mixing ratio with assumed fall speed 5 m/s; not continuous forcing','water':'zero initial depth; runoff produced by model precipitation only; historic mapped water is not measured depth','soil':'volumetric moisture and hydrology are contextual layers, not infiltration or groundwater solver','weather':'ERA5 coarse uniform; nearby land cell used if no valid local weather; not forecast'})
     meta['surface_weather_forcing']=forcing
     meta['forcing_start_ms']=start_ms
-    meta['model_assumptions']['rain']='Archived hourly ERA5-Land ground precipitation is prescribed within the park; model atmospheric deposition retained separately; initial atmospheric profile remains parameterized'
+    meta['model_assumptions']['rain']='Archived hourly ERA5-Land ground precipitation is prescribed within the park; model atmospheric deposition retained separately; initial atmospheric profile remains parameterized; Kessler state-dependent terminal velocity, not observed drop speeds'
     return cfg,meta,geom,inside,layers
 
 def figure(run,meta,geom,inside,layers,out):
