@@ -13,7 +13,7 @@ from runtime import execute
 
 NAMES={'PA-PNM-01':'Parque Natural Metropolitano','PA-ANCON-01':'Cerro Ancón','PA-BIOMUSEO-01':'Biomuseo y Parque'}
 BANDS=['u_component_of_wind_10m','v_component_of_wind_10m','temperature_2m','dewpoint_temperature_2m']
-EXTRA=['skin_temperature','volumetric_soil_water_layer_1','total_precipitation_hourly','surface_runoff_hourly','surface_pressure','leaf_area_index_high_vegetation','leaf_area_index_low_vegetation']
+EXTRA=['skin_temperature','volumetric_soil_water_layer_1','volumetric_soil_water_layer_2','volumetric_soil_water_layer_3','volumetric_soil_water_layer_4','total_precipitation_hourly','surface_runoff_hourly','surface_pressure','leaf_area_index_high_vegetation','leaf_area_index_low_vegetation']
 
 def read(c,tid,band,asset=None):
     old=base.TID
@@ -126,6 +126,17 @@ def prepare(root,tid,dz,top,seconds):
     cfg['surface_precipitation_mask']=inside.tolist()
     if skin is not None and 180<=skin<=350:cfg['surface_temperature']=skin
     meta=dict(terrain_native_resolution='Copernicus GLO-30; interpolated computational bed, native DEM preserved separately',domain_top_m=top,territory=tid,name=NAMES[tid],weather_reference=reference,weather_is_local=reference==tid,selected_hour=w,available_hours=series,terrain_samples=len(p),dem_assets=sorted(set(row[0] for row in rows)),crs=base.CRS,origin_easting=x0,origin_northing=y0,elevation_offset_m=offset,dx_m=dx,dz_m=dz,grid_shape=[nz,ny,nx],extrapolated_terrain_cells=int((~np.isfinite(lin)).sum()),source_layers=sources,source_sha256={str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*.sqlite')},model_assumptions={'boundary':'periodic; terrain outside polygon extended from nearest DEM','vegetation':'ERA5 LAI with assumed canopy heights 15 m trees / 2 m low vegetation, mapped by historical WorldCover','rain':'hourly mean precipitation converted to initial rain mixing ratio with assumed fall speed 5 m/s; not continuous forcing','water':'zero initial depth; runoff produced by model precipitation only; historic mapped water is not measured depth','soil':'volumetric moisture and hydrology are contextual layers, not infiltration or groundwater solver','weather':'ERA5 coarse uniform; nearby land cell used if no valid local weather; not forecast'})
+    # Local initial moisture is mandatory for the soil solver. Never borrow
+    # a neighboring park's moisture or substitute a guessed depth.
+    from panama_soil_inputs import soil_inputs
+    if reference==tid:
+        try:
+            cfg['soil_column'],meta['soil_column']=soil_inputs(root,tid,xx,yy,inside,layers['landcover'],w)
+        except (ValueError,KeyError,FileNotFoundError) as exc:
+            meta['soil_column']={'status':'unavailable','reason':str(exc)}
+    else:
+        meta['soil_column']={'status':'unavailable','reason':'no local initial ERA5 soil moisture'}
+    meta['model_assumptions']['soil']='Optional conservative soil-column infiltration where native soil data and local ERA5 moisture are consistent; groundwater not modeled; unavailable conditions reported explicitly'
     meta['surface_weather_forcing']=forcing
     meta['forcing_start_ms']=start_ms
     meta['model_assumptions']['rain']='Archived hourly ERA5-Land ground precipitation is prescribed within the park; model atmospheric deposition retained separately; initial atmospheric profile remains parameterized; Kessler state-dependent terminal velocity, not observed drop speeds'
