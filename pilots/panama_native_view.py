@@ -4,12 +4,11 @@ from pathlib import Path
 from panama_native_terrain import reconstruct
 from panama_cfd_dynamic import export
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--archived',type=Path,required=True);p.add_argument('--sources',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    meta=json.loads((a.archived/'source_provenance.json').read_text())
-    mesh=reconstruct(a.sources,meta)
-    export(a.archived,a.out)
-    html=a.out.read_text()
+def build_view(archived,sources,out):
+    meta=json.loads((archived/'source_provenance.json').read_text())
+    mesh=reconstruct(sources,meta)
+    export(archived,out)
+    html=out.read_text()
     marker='<script id="data" type="application/json">'
     start=html.index(marker)+len(marker);stop=html.index('</script>',start)
     data=json.loads(html[start:stop]);data['native']=mesh
@@ -32,9 +31,13 @@ def main():
     html=html.replace('id="error"></small>','id="error"></small><small id="relief"></small><label><input id="contour" type="checkbox" checked> Curvas de nivel</label><label><input id="edge" type="checkbox" checked> Perímetro</label>')
     html=html.replace('init();requestAnimationFrame(tick);','initNative();init();requestAnimationFrame(tick);')
     html=html.replace('first:wind[0]?', 'nativeVertices:D.native.vertices.length,nativeFaces:D.native.faces.length,relief:D.native.summary.relief_m,verticalScale:1,first:wind[0]?')
-    html=html.replace('Campos CFD archivados. Reproducción cíclica de 30 s, interpolación temporal y advección de partículas; agua con amplificación visual de velocidad indicada, lluvia a 5 m/s del modelo. No es pronóstico ni realidad aumentada.', 'Relieve DEM nativo, escala vertical 1:1; clases WorldCover observadas, no fotografía ni árboles individuales. CFD archivado de 60 m sobre terreno más detallado; los flujos no se recalcularon. Agua amplificada según leyenda; lluvia a 5 m/s del modelo.')
-    a.out.write_text(html)
-    a.out.with_suffix('.relief.json').write_text(json.dumps(mesh['summary'],indent=2))
-    print('NATIVE_VIEW_OK',a.out.stat().st_size,flush=True)
+    html=html.replace('Campos CFD archivados. Reproducción cíclica de 30 s, interpolación temporal y advección de partículas; agua con amplificación visual de velocidad indicada, lluvia a 5 m/s del modelo. No es pronóstico ni realidad aumentada.', 'Relieve DEM nativo, escala vertical 1:1; clases WorldCover observadas, no fotografía ni árboles individuales. CFD recalculado según la resolución indicada en la leyenda; DEM original conservado, sin atribuir precisión topográfica adicional. Agua amplificada según leyenda; lluvia a 5 m/s del modelo.')
+    out.write_text(html)
+    out.with_suffix('.relief.json').write_text(json.dumps(mesh['summary'],indent=2))
+    print('NATIVE_VIEW_OK',out.stat().st_size,flush=True)
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('--archived',type=Path,required=True);p.add_argument('--sources',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
+    build_view(a.archived,a.sources,a.out)
 
 if __name__=='__main__':main()
