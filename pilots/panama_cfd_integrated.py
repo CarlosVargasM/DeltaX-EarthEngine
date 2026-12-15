@@ -193,7 +193,8 @@ def comparison(a,b):
         report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
     return report
 
-def run_refinement(root,tid,out):
+def run_refinement(root,tid,out,seconds):
+    if not np.isfinite(seconds) or seconds<=0:raise ValueError('duration must be finite and positive')
     out.mkdir(parents=True,exist_ok=True)
     trials=[];previous=None
     for dz in (15.,7.5,3.75):
@@ -203,7 +204,7 @@ def run_refinement(root,tid,out):
         (dest/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
         np.savez_compressed(dest/'archived_layers.npz',inside=inside,**layers)
         print('TERRITORY_INPUT',tid,'dx',cfg['dx'],'dz',dz,'shape',meta['grid_shape'],flush=True)
-        result=execute(cfg,30.,dest/'runs',dest/'registry.sqlite',frames=5)
+        result=execute(cfg,seconds,dest/'runs',dest/'registry.sqlite',frames=5)
         print('CFD_DIAGNOSTICS',json.dumps(result['diagnostics']),flush=True)
         if not result['diagnostics']['numerical_acceptance']:raise RuntimeError('numerical rejection at dz='+str(dz))
         last=sorted((dest/'runs'/result['run_id']).glob('frame_*.npz'))[-1]
@@ -212,15 +213,12 @@ def run_refinement(root,tid,out):
         if previous is not None:trial['comparison_with_previous']=comparison(previous,current)
         trials.append(trial);previous=current
         (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress'},indent=2,allow_nan=False))
-    pair=trials[-1]['comparison_with_previous']
-    accepted=all(v['relative']<=.05 for v in pair.values())
-    report={'horizontal_m':10,'trials':trials,'relative_rms_threshold':.05,
-            'status':'converged_screening' if accepted else 'not_converged',
-            'selected_dz_m':trials[-1]['dz_m'] if accepted else None,
-            'limitations':'30 s numerical screening at one archived weather hour, not observational or physical validation; no observed vertical rain profile; existing model parameterizations remain'}
+    report={'horizontal_m':10,'trials':trials,'simulated_seconds':seconds,
+            'status':'comparisons_reported_no_acceptance_threshold',
+            'selected_dz_m':None,'visualized_dz_m':trials[-1]['dz_m'],
+            'limitations':'Initial conditions from one archived weather hour; no time-varying observed forcing; finest trial displayed for comparison, not selected as validated resolution; existing model parameterizations remain'}
     (out/'vertical_convergence.json').write_text(json.dumps(report,indent=2,allow_nan=False))
     print('VERTICAL_CONVERGENCE',json.dumps(report),flush=True)
-    if not accepted:raise RuntimeError('vertical convergence not demonstrated; no accepted viewer published')
     for name in ('runs','registry.sqlite','source_provenance.json','archived_layers.npz'):
         shutil.move(str(dest/name),str(out/name))
     # Use the existing continuous viewer with the full native terrain, not a static image.
@@ -228,5 +226,5 @@ def run_refinement(root,tid,out):
     build_view(out,root,out/(tid+'-CFD.html'))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    run_refinement(a.root,a.territory,a.out)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);a=p.parse_args()
+    run_refinement(a.root,a.territory,a.out,a.seconds)
