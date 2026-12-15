@@ -39,7 +39,7 @@ function contour(g,verts){
 function terrain(f){
  const key=[W,H,yaw,pitch,zoom,panX,panY,$("cover").checked,$("contour").checked,$("edge").checked,$("historic").checked].join("|");
  if(key!==terrainKey){
- terrainKey=key;const d=Math.min(devicePixelRatio||1,2);terrainCanvas.width=Math.round(W*d);terrainCanvas.height=Math.round(H*d);const g=terrainCanvas.getContext("2d");g.setTransform(d,0,0,d,0,0);
+ terrainKey=key;const d=(devicePixelRatio||1);terrainCanvas.width=Math.round(W*d);terrainCanvas.height=Math.round(H*d);const g=terrainCanvas.getContext("2d");g.setTransform(d,0,0,d,0,0);
  const projected=V.map(v=>project(...v)),ordered=F.map((face,i)=>({i,depth:face.reduce((a,k)=>a+projected[k][2],0)/3})).sort((a,b)=>a.depth-b.depth);
  for(const {i} of ordered){
    const face=F[i],v=face.map(k=>V[k]),p=face.map(k=>projected[k]),n=T.normals[i];
