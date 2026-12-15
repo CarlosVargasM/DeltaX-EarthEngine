@@ -1,5 +1,5 @@
 """Three Panama sites, archived SQL only; shared CFD. No external data calls."""
-import argparse, datetime, hashlib, json, sqlite3
+import argparse, datetime, hashlib, json, sqlite3, shutil
 from pathlib import Path
 import numpy as np
 from scipy.interpolate import griddata
@@ -54,7 +54,7 @@ def layer(path,tid,band,xx,yy,inside):
     a[~inside]=np.nan
     return a,{'band':band,'valid_samples':len(p),'assets':sorted(set(r[0] for r in rows)),'mapping':'nearest native observation inside archived perimeter'}
 
-def prepare(root,tid):
+def prepare(root,tid,dz):
     dem=root/'dem/panama-dem_copernicus.sqlite'
     met=root/'weather/panama-era5_land.sqlite'
     with base.open_db(dem) as c:
@@ -62,7 +62,9 @@ def prepare(root,tid):
         rows=read(c,tid,'DEM');p=base.points(rows)
     geom=transform(Transformer.from_crs('EPSG:4326',base.CRS,always_xy=True).transform,g)
     x0,y0,x1,y1=geom.bounds
-    dx=60.;dz=15.
+    dx=10.
+    dz=float(dz)
+    if not np.isfinite(dz) or dz<=0:raise ValueError('invalid vertical spacing')
     # At least three cells per horizontal dimension; local rectangular domain.
     nx=max(3,int(np.ceil((x1-x0)/dx)));ny=max(3,int(np.ceil((y1-y0)/dx)))
     x=x0+(np.arange(nx)+.5)*dx;y=y0+(np.arange(ny)+.5)*dx;xx,yy=np.meshgrid(x,y)
@@ -72,7 +74,10 @@ def prepare(root,tid):
     except Exception:lin=np.full(xx.shape,np.nan)
     bed=np.where(np.isfinite(lin),lin,griddata(p[:,:2],p[:,2],(xx,yy),method='nearest'))
     offset=float(bed.min());bed-=offset
-    nz=int(np.ceil(bed.max()/dz))+9
+    # Common model ceiling across nested vertical refinement trials.
+    top=(int(np.ceil(bed.max()/15.))+9)*15.
+    nz=int(round(top/dz))
+    if not np.isclose(nz*dz,top):raise ValueError('vertical levels must share common ceiling')
     with base.open_db(met) as c: reference,w,series=weather(c,tid)
     u,v,t,td=[w[b] for b in BANDS]
     pressure=w.get('surface_pressure',101325.)
@@ -102,7 +107,7 @@ def prepare(root,tid):
     skin=w.get('skin_temperature')
     cfg=dict(scenario_id=tid,kind='territorial_input',bed=bed.tolist(),depth=np.zeros_like(bed).tolist(),dx=dx,dz=dz,nz=nz,periodic=[True,True],wind=[u,v],temperature=t,vapor=vapor,rain=rain_field.tolist(),vegetation_lad=lad.tolist())
     if skin is not None and 180<=skin<=350:cfg['surface_temperature']=skin
-    meta=dict(territory=tid,name=NAMES[tid],weather_reference=reference,weather_is_local=reference==tid,selected_hour=w,available_hours=series,terrain_samples=len(p),dem_assets=sorted(set(row[0] for row in rows)),crs=base.CRS,origin_easting=x0,origin_northing=y0,elevation_offset_m=offset,dx_m=dx,dz_m=dz,grid_shape=[nz,ny,nx],extrapolated_terrain_cells=int((~np.isfinite(lin)).sum()),source_layers=sources,source_sha256={str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*.sqlite')},model_assumptions={'boundary':'periodic; terrain outside polygon extended from nearest DEM','vegetation':'ERA5 LAI with assumed canopy heights 15 m trees / 2 m low vegetation, mapped by historical WorldCover','rain':'hourly mean precipitation converted to initial rain mixing ratio with assumed fall speed 5 m/s; not continuous forcing','water':'zero initial depth; runoff produced by model precipitation only; historic mapped water is not measured depth','soil':'volumetric moisture and hydrology are contextual layers, not infiltration or groundwater solver','weather':'ERA5 coarse uniform; nearby land cell used if no valid local weather; not forecast'})
+    meta=dict(terrain_native_resolution='Copernicus GLO-30; interpolated computational bed, native DEM preserved separately',domain_top_m=top,territory=tid,name=NAMES[tid],weather_reference=reference,weather_is_local=reference==tid,selected_hour=w,available_hours=series,terrain_samples=len(p),dem_assets=sorted(set(row[0] for row in rows)),crs=base.CRS,origin_easting=x0,origin_northing=y0,elevation_offset_m=offset,dx_m=dx,dz_m=dz,grid_shape=[nz,ny,nx],extrapolated_terrain_cells=int((~np.isfinite(lin)).sum()),source_layers=sources,source_sha256={str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*.sqlite')},model_assumptions={'boundary':'periodic; terrain outside polygon extended from nearest DEM','vegetation':'ERA5 LAI with assumed canopy heights 15 m trees / 2 m low vegetation, mapped by historical WorldCover','rain':'hourly mean precipitation converted to initial rain mixing ratio with assumed fall speed 5 m/s; not continuous forcing','water':'zero initial depth; runoff produced by model precipitation only; historic mapped water is not measured depth','soil':'volumetric moisture and hydrology are contextual layers, not infiltration or groundwater solver','weather':'ERA5 coarse uniform; nearby land cell used if no valid local weather; not forecast'})
     return cfg,meta,geom,inside,layers
 
 def figure(run,meta,geom,inside,layers,out):
@@ -153,14 +158,75 @@ def figure(run,meta,geom,inside,layers,out):
     fig.write_html(out,include_plotlyjs=True,config={'scrollZoom':True,'displaylogo':False})
     print('VIEW_OK',out.stat().st_size,'max_water_m',maxdepth,'max_precip_mm_h',maxrain,'max_wind_m_s',vmax,flush=True)
 
+def final_metrics(frame,inside):
+    """Compare final-time physical fields on identical 10 m horizontal cells.
+    Sample wind at common physical elevations above ground, not layer indices.
+    Rain mixing ratio is integrated vertically; water is depth averaged by solver.
+    """
+    with np.load(frame) as f:
+        bed=f['bed_m'];dz=float(f['dz_m']);mask=f['air_mask']
+        w=f['wind_velocity_m_s'];nz=mask.shape[0]
+        first=np.argmax(mask,axis=0)
+        yy,xx=np.indices(bed.shape)
+        out={}
+        for agl in (10.,30.,60.):
+            k=(bed+agl)/dz-.5
+            lo=np.clip(np.maximum(np.floor(k).astype(int),first),0,nz-1)
+            hi=np.minimum(lo+1,nz-1)
+            a=np.clip(k-lo,0,1)
+            out[f'wind_{int(agl)}m']=((1-a)[None]*w[:,lo,yy,xx]+a[None]*w[:,hi,yy,xx])[:,inside]
+        out['water_depth']=f['water_depth_m'][inside]
+        out['water_velocity']=f['water_velocity_m_s'][:,inside]
+        out['precipitation']=f['precipitation_mm_h'][inside]
+        out['rain_column']=np.sum(np.where(mask,f['rain_kg_kg'],0.),axis=0)[inside]*dz
+    return out
+
+def comparison(a,b):
+    # Proposed engineering screening tolerance, not field validation.
+    # Absolute floors prevent division by numerically negligible fields.
+    floors={'wind_10m':.01,'wind_30m':.01,'wind_60m':.01,
+            'water_depth':1e-6,'water_velocity':1e-6,'precipitation':.001,'rain_column':1e-6}
+    report={}
+    for k in a:
+        diff=float(np.sqrt(np.mean((a[k]-b[k])**2)))
+        ref=float(np.sqrt(np.mean(b[k]**2)))
+        report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
+    return report
+
+def run_refinement(root,tid,out):
+    out.mkdir(parents=True,exist_ok=True)
+    trials=[];previous=None
+    for dz in (15.,7.5,3.75):
+        cfg,meta,geom,inside,layers=prepare(root,tid,dz)
+        dest=out/'vertical_trials'/('dz_'+str(dz))
+        dest.mkdir(parents=True,exist_ok=False)
+        (dest/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
+        np.savez_compressed(dest/'archived_layers.npz',inside=inside,**layers)
+        print('TERRITORY_INPUT',tid,'dx',cfg['dx'],'dz',dz,'shape',meta['grid_shape'],flush=True)
+        result=execute(cfg,30.,dest/'runs',dest/'registry.sqlite',frames=5)
+        print('CFD_DIAGNOSTICS',json.dumps(result['diagnostics']),flush=True)
+        if not result['diagnostics']['numerical_acceptance']:raise RuntimeError('numerical rejection at dz='+str(dz))
+        last=sorted((dest/'runs'/result['run_id']).glob('frame_*.npz'))[-1]
+        current=final_metrics(last,inside)
+        trial={'dz_m':dz,'grid_shape':meta['grid_shape'],'run_id':result['run_id'],'numerical':result['diagnostics']}
+        if previous is not None:trial['comparison_with_previous']=comparison(previous,current)
+        trials.append(trial);previous=current
+        (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress'},indent=2,allow_nan=False))
+    pair=trials[-1]['comparison_with_previous']
+    accepted=all(v['relative']<=.05 for v in pair.values())
+    report={'horizontal_m':10,'trials':trials,'relative_rms_threshold':.05,
+            'status':'converged_screening' if accepted else 'not_converged',
+            'selected_dz_m':trials[-1]['dz_m'] if accepted else None,
+            'limitations':'30 s numerical screening at one archived weather hour, not observational or physical validation; no observed vertical rain profile; existing model parameterizations remain'}
+    (out/'vertical_convergence.json').write_text(json.dumps(report,indent=2,allow_nan=False))
+    print('VERTICAL_CONVERGENCE',json.dumps(report),flush=True)
+    if not accepted:raise RuntimeError('vertical convergence not demonstrated; no accepted viewer published')
+    for name in ('runs','registry.sqlite','source_provenance.json','archived_layers.npz'):
+        shutil.move(str(dest/name),str(out/name))
+    # Use the existing continuous viewer with the full native terrain, not a static image.
+    from panama_native_view import build_view
+    build_view(out,root,out/(tid+'-CFD.html'))
+
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    cfg,meta,geom,inside,layers=prepare(a.root,a.territory)
-    a.out.mkdir(parents=True,exist_ok=True)
-    (a.out/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
-    np.savez_compressed(a.out/'archived_layers.npz',inside=inside,**layers)
-    print('TERRITORY_INPUT',json.dumps({k:v for k,v in meta.items() if k not in ('source_sha256','available_hours')}),flush=True)
-    result=execute(cfg,30.,a.out/'runs',a.out/'registry.sqlite',frames=5)
-    print('CFD_ACCEPTED',json.dumps(result['diagnostics']),flush=True)
-    if not result['diagnostics']['numerical_acceptance']:raise RuntimeError('numerical rejection')
-    figure(a.out/'runs'/result['run_id'],meta,geom,inside,layers,a.out/(a.territory+'-CFD.html'))
+    run_refinement(a.root,a.territory,a.out)
