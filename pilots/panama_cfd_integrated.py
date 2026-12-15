@@ -193,7 +193,8 @@ def comparison(a,b):
         report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
     return report
 
-def run_refinement(root,tid,out,seconds):
+def run_refinement(root,tid,out,seconds,frames):
+    if type(frames) is not int or frames<2:raise ValueError('at least two output frames required')
     if not np.isfinite(seconds) or seconds<=0:raise ValueError('duration must be finite and positive')
     out.mkdir(parents=True,exist_ok=True)
     trials=[];previous=None
@@ -204,7 +205,7 @@ def run_refinement(root,tid,out,seconds):
         (dest/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
         np.savez_compressed(dest/'archived_layers.npz',inside=inside,**layers)
         print('TERRITORY_INPUT',tid,'dx',cfg['dx'],'dz',dz,'shape',meta['grid_shape'],flush=True)
-        result=execute(cfg,seconds,dest/'runs',dest/'registry.sqlite',frames=5)
+        result=execute(cfg,seconds,dest/'runs',dest/'registry.sqlite',frames=frames)
         print('CFD_DIAGNOSTICS',json.dumps(result['diagnostics']),flush=True)
         if not result['diagnostics']['numerical_acceptance']:raise RuntimeError('numerical rejection at dz='+str(dz))
         last=sorted((dest/'runs'/result['run_id']).glob('frame_*.npz'))[-1]
@@ -213,7 +214,7 @@ def run_refinement(root,tid,out,seconds):
         if previous is not None:trial['comparison_with_previous']=comparison(previous,current)
         trials.append(trial);previous=current
         (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress'},indent=2,allow_nan=False))
-    report={'horizontal_m':10,'trials':trials,'simulated_seconds':seconds,
+    report={'horizontal_m':10,'trials':trials,'simulated_seconds':seconds,'output_frames':frames,
             'status':'comparisons_reported_no_acceptance_threshold',
             'selected_dz_m':None,'visualized_dz_m':trials[-1]['dz_m'],
             'limitations':'Initial conditions from one archived weather hour; no time-varying observed forcing; finest trial displayed for comparison, not selected as validated resolution; existing model parameterizations remain'}
@@ -226,5 +227,5 @@ def run_refinement(root,tid,out,seconds):
     build_view(out,root,out/(tid+'-CFD.html'))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);a=p.parse_args()
-    run_refinement(a.root,a.territory,a.out,a.seconds)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);p.add_argument('--frames',type=int,required=True);a=p.parse_args()
+    run_refinement(a.root,a.territory,a.out,a.seconds,a.frames)
