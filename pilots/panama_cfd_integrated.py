@@ -193,7 +193,7 @@ def comparison(a,b):
         report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
     return report
 
-def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top):
+def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top,trajectory_seeds):
     if len(vertical_spacings)<2 or not all(np.isfinite(d) and d>0 for d in vertical_spacings) or not all(a>b for a,b in zip(vertical_spacings,vertical_spacings[1:])):raise ValueError('supply at least two strictly refining vertical spacings')
     if type(frames) is not int or frames<2:raise ValueError('at least two output frames required')
     if not np.isfinite(seconds) or seconds<=0:raise ValueError('duration must be finite and positive')
@@ -201,6 +201,8 @@ def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top):
     trials=[];previous=None
     for dz in vertical_spacings:
         cfg,meta,geom,inside,layers=prepare(root,tid,dz,domain_top)
+        cfg['trajectory_seed_count']=trajectory_seeds
+        meta['trajectory_seed_count']=trajectory_seeds
         dest=out/'vertical_trials'/('dz_'+str(dz))
         dest.mkdir(parents=True,exist_ok=False)
         (dest/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
@@ -228,5 +230,5 @@ def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top):
     build_view(out,root,out/(tid+'-CFD.html'))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);p.add_argument('--frames',type=int,required=True);p.add_argument('--vertical-spacings',type=float,nargs='+',required=True);p.add_argument('--domain-top',type=float,required=True);a=p.parse_args()
-    run_refinement(a.root,a.territory,a.out,a.seconds,a.frames,a.vertical_spacings,a.domain_top)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--seconds',type=float,required=True);p.add_argument('--frames',type=int,required=True);p.add_argument('--vertical-spacings',type=float,nargs='+',required=True);p.add_argument('--domain-top',type=float,required=True);p.add_argument('--trajectory-seeds',required=True,help='positive count or all eligible cells');a=p.parse_args()
+    run_refinement(a.root,a.territory,a.out,a.seconds,a.frames,a.vertical_spacings,a.domain_top,None if a.trajectory_seeds=='all' else int(a.trajectory_seeds))
