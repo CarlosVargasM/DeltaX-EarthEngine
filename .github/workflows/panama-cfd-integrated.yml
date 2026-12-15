@@ -12,7 +12,7 @@ permissions:
 jobs:
   integrate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -24,14 +24,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 6755ceaa4c55ad3f24f741755adb3ebbc257f960
+          ref: 1659252cb19895be88ed1314fa323fab75464ef5
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - name: Install runtime dependencies
-        run: python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj shapely plotly
+        run: python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj shapely plotly pyamg pytest
       - name: Recover existing numerical SQL backups (no GEE requests)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,11 +45,32 @@ jobs:
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
-          CFD_REVISION: 6755ceaa4c55ad3f24f741755adb3ebbc257f960
+          CFD_REVISION: 1659252cb19895be88ed1314fa323fab75464ef5
           TERRITORY: ${{ matrix.territory }}
+          CFD_PRESSURE_SOLVER: amg
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
         run: |
+          python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
           python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated
           test -s "integrated/$TERRITORY-CFD.html"
+      - name: Verify updated viewer in Chromium
+        env:
+          TERRITORY: ${{ matrix.territory }}
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          node pilots/test_cfd_dynamic.cjs "integrated/$TERRITORY-CFD.html"
+      - name: Retain refinement evidence even when rejected
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFD-10m-refinement-${{ matrix.territory }}
+          path: |
+            integrated/vertical_convergence.json
+            integrated/vertical_trials/
+          if-no-files-found: warn
+          retention-days: 90
       - name: Retain interactive 3D viewer
         uses: actions/upload-artifact@v4
         with:
@@ -57,6 +78,8 @@ jobs:
           path: |
             integrated/*-CFD.html
             integrated/source_provenance.json
+            integrated/vertical_convergence.json
+            integrated/*.relief.json
           retention-days: 90
       - name: Retain numerical results and independent SQL
         uses: actions/upload-artifact@v4
