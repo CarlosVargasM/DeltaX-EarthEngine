@@ -79,23 +79,31 @@ def prepare(root,tid,dz,top,seconds):
     nz=int(round(top/dz))
     if not np.isclose(nz*dz,top):raise ValueError('vertical levels must share common ceiling')
     with base.open_db(met) as c: reference,w,series=weather(c,tid)
-    # ERA5-Land hourly increments refer to the preceding hour. Keep the
-    # archive chronology, without filling absent or invalid intervals.
+    # Instantaneous ERA5 references are timestamped at the hour; hourly
+    # precipitation increments end at that hour. Align both on the same clock.
+    # No extension beyond the available timestamps or across missing hours.
     series=sorted(series,key=lambda row:row['stamp_ms'])
-    w=series[0]; start_ms=w['stamp_ms']-3600000
-    forcing=[]
-    for row in series:
-        start_s=(row['stamp_ms']-3600000-start_ms)/1000
-        if start_s>=seconds:break
-        rain=row.get('total_precipitation_hourly')
-        if rain is None or not np.isfinite(rain) or rain<0 or start_s!=(forcing[-1]['end_s'] if forcing else 0):
-            raise ValueError('missing or invalid archived hourly rainfall; no invented gap filling')
-        forcing.append(dict(start_s=start_s,end_s=start_s+3600,precipitation_kg_m2_s=rain*1000/3600,source_asset=row['asset']))
-    if not forcing or forcing[-1]['end_s']<seconds:raise ValueError('archived hourly rainfall does not cover requested duration')
-    u,v,t,td=[w[b] for b in BANDS]
-    pressure=w.get('surface_pressure',101325.)
-    if not (180<t<350 and 180<td<350 and 50000<pressure<110000):raise ValueError('invalid forcing')
-    e=611.2*np.exp(17.67*(td-273.15)/(td-29.65)); vapor=float(.622*e/(pressure-e))
+    w=series[0]; start_ms=w['stamp_ms']
+    near_surface=[];forcing=[]
+    for i,row in enumerate(series):
+        time_s=(row['stamp_ms']-start_ms)/1000
+        if i and time_s!=near_surface[-1]['time_s']+3600:
+            raise ValueError('missing hourly atmospheric reference')
+        u,v,t,td=[row[b] for b in BANDS]
+        pressure=row.get('surface_pressure');skin=row.get('skin_temperature')
+        if pressure is None or skin is None or not np.isfinite([u,v,t,td,pressure,skin]).all() or not (180<t<350 and 180<td<350 and 50000<pressure<110000 and 180<skin<350):
+            raise ValueError('missing or invalid archived atmospheric reference')
+        e=611.2*np.exp(17.67*(td-273.15)/(td-29.65)); vapor=float(.622*e/(pressure-e))
+        near_surface.append(dict(time_s=time_s,u10=u,v10=v,t2=t,vapor2=vapor,pressure=pressure,skin_temperature=skin,source_asset=row['asset']))
+        if i:
+            rain=row.get('total_precipitation_hourly')
+            if rain is None or not np.isfinite(rain) or rain<0:
+                raise ValueError('missing or invalid archived hourly rainfall; no invented gap filling')
+            forcing.append(dict(start_s=time_s-3600,end_s=time_s,precipitation_kg_m2_s=rain*1000/3600,source_asset=row['asset']))
+        if time_s>=seconds:break
+    if not forcing or forcing[-1]['end_s']<seconds:raise ValueError('archived weather does not cover requested duration')
+    initial=near_surface[0]
+    u,v,t,vapor=(initial[k] for k in ('u10','v10','t2','vapor2'))
     layers={};sources={}
     for key,source,band in [('landcover','worldcover','Map'),('hydro_water','hydro','wat'),('upstream_km2','hydro','upa'),('drainage_height','hydro','hnd'),('surface_water','surface_water','max_extent'),('water_occurrence','surface_water','occurrence'),('treecover2000','forest','treecover2000')]:
         layers[key],sources[key]=layer(root/source/('panama-'+source+'.sqlite'),tid,band,xx,yy,inside)
@@ -112,17 +120,18 @@ def prepare(root,tid,dz,top,seconds):
         if lai is not None and 0<=lai<=15:
             thickness=np.maximum(0,np.minimum(z+dz/2,height)-np.maximum(z-dz/2,0))
             lad+=mask[None,:,:]*lai/height*thickness/dz*(z>=0)
-    rain=w.get('total_precipitation_hourly')
+    # The first interval supplies surface flux; it does not measure a vertical profile.
     # Invert the Kessler bulk flux relation rho*q*terminal_velocity(q).
     # This initial column is modeled from the surface flux, NOT a measured profile.
     rho=1.225; exponent=.1364
     coefficient=36.34*(.001*rho)**exponent*(rho/1.16)**(-.5)
-    flux=0. if rain is None else max(0.,rain)*1000/3600
+    flux=forcing[0]['precipitation_kg_m2_s']
     r=(flux/(rho*coefficient))**(1/(1+exponent))
     rain_field=np.where(inside[None,:,:],np.full((nz,ny,nx),r),0.)
     skin=w.get('skin_temperature')
     cfg=dict(scenario_id=tid,kind='territorial_input',bed=bed.tolist(),depth=np.zeros_like(bed).tolist(),dx=dx,dz=dz,nz=nz,periodic=[True,True],wind=[u,v],temperature=t,vapor=vapor,rain=rain_field.tolist(),rain_fall_speed=None,vegetation_lad=lad.tolist())
     cfg['surface_weather_forcing']=forcing
+    cfg['near_surface_weather']=near_surface
     cfg['surface_precipitation_mask']=inside.tolist()
     if skin is not None and 180<=skin<=350:cfg['surface_temperature']=skin
     meta=dict(terrain_native_resolution='Copernicus GLO-30; interpolated computational bed, native DEM preserved separately',domain_top_m=top,territory=tid,name=NAMES[tid],weather_reference=reference,weather_is_local=reference==tid,selected_hour=w,available_hours=series,terrain_samples=len(p),dem_assets=sorted(set(row[0] for row in rows)),crs=base.CRS,origin_easting=x0,origin_northing=y0,elevation_offset_m=offset,dx_m=dx,dz_m=dz,grid_shape=[nz,ny,nx],extrapolated_terrain_cells=int((~np.isfinite(lin)).sum()),source_layers=sources,source_sha256={str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*.sqlite')},model_assumptions={'boundary':'periodic; terrain outside polygon extended from nearest DEM','vegetation':'ERA5 LAI with assumed canopy heights 15 m trees / 2 m low vegetation, mapped by historical WorldCover','rain':'hourly mean precipitation converted to initial rain mixing ratio with assumed fall speed 5 m/s; not continuous forcing','water':'zero initial depth; runoff produced by model precipitation only; historic mapped water is not measured depth','soil':'volumetric moisture and hydrology are contextual layers, not infiltration or groundwater solver','weather':'ERA5 coarse uniform; nearby land cell used if no valid local weather; not forecast'})
@@ -138,6 +147,8 @@ def prepare(root,tid,dz,top,seconds):
         meta['soil_column']={'status':'unavailable','reason':'no local initial ERA5 soil moisture'}
     meta['model_assumptions']['soil']='Optional conservative soil-column infiltration where native soil data and local ERA5 moisture are consistent; groundwater not modeled; unavailable conditions reported explicitly'
     meta['surface_weather_forcing']=forcing
+    meta['near_surface_weather']=near_surface
+    meta['model_assumptions']['weather']='Time-varying ERA5-Land reference increments at nearest resolved 10 m wind and 2 m thermodynamic levels; prescribed reference pressure and skin temperature; nearby land cell explicitly labeled if local coverage absent; not upper-air assimilation'
     meta['forcing_start_ms']=start_ms
     meta['model_assumptions']['rain']='Archived hourly ERA5-Land ground precipitation is prescribed within the park; model atmospheric deposition retained separately; initial atmospheric profile remains parameterized; Kessler state-dependent terminal velocity, not observed drop speeds'
     return cfg,meta,geom,inside,layers
@@ -252,7 +263,7 @@ def run_refinement(root,tid,out,seconds,frames,vertical_spacings,domain_top,traj
     report={'horizontal_m':10,'trials':trials,'simulated_seconds':seconds,'output_frames':frames,
             'status':'comparisons_reported_no_acceptance_threshold',
             'selected_dz_m':None,'visualized_dz_m':trials[-1]['dz_m'],
-            'limitations':'Time-varying archived hourly surface precipitation; atmospheric wind, thermodynamics and vertical rain initial state still parameterized; finest trial displayed for comparison, not selected as validated resolution'}
+            'limitations':'Time-varying archived surface precipitation and near-surface meteorological references; initial upper-air and vertical rain profiles remain parameterized; finest trial displayed for comparison, not selected as validated resolution'}
     (out/'vertical_convergence.json').write_text(json.dumps(report,indent=2,allow_nan=False))
     print('VERTICAL_CONVERGENCE',json.dumps(report),flush=True)
     for name in ('runs','registry.sqlite','source_provenance.json','archived_layers.npz'):
