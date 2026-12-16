@@ -78,3 +78,46 @@ def chirps3_rnl(day:str,lon:float,lat:float):
         else:out["status"]="nodata"
         row,col=ds.index(x,y);out["native_cell"]=[row,col]
     return out
+
+class SceneSearch(BaseModel):
+    collections:list[str]
+    datetime:str
+    intersects:dict|None=None
+    bbox:list[float]|None=None
+    limit:int|None=None
+
+@app.post("/api/satellite/search")
+def scene_search(req:SceneSearch):
+    from datetime import datetime,timezone
+    from shapely.geometry import box,Polygon
+    if req.collections!=["sentinel-2-l2a"]:raise HTTPException(400,"Unsupported collection")
+    try:
+        start,end=[datetime.fromisoformat(x.replace("Z","+00:00")).timestamp()*1000 for x in req.datetime.split("/")]
+        area=shape(req.intersects) if req.intersects else box(*req.bbox)
+        if start>end or not area.is_valid or area.is_empty:raise ValueError()
+    except Exception:raise HTTPException(400,"Invalid geographic or temporal scope")
+    configured=os.environ.get("DELTAX_EE_S2_SQL")
+    if not configured or not Path(configured).is_file():raise HTTPException(503,"EarthEngine Sentinel-2 archive is not mounted")
+    db=sqlite3.connect(Path(configured).resolve().as_uri()+"?mode=ro",uri=True)
+    out=[]
+    try:
+        territories={k:shape(json.loads(g)) for k,g in db.execute("SELECT id,geometry FROM territory")}
+        selected={k for k,g in territories.items() if g.intersects(area)}
+        for asset,stamp,meta in db.execute("SELECT asset,stamp,metadata FROM acquisition WHERE source='s2_l2'"):
+            if not stamp or not start<=float(stamp)<=end:continue
+            p=json.loads(meta or "{}");fp=p.get("system:footprint")
+            if not fp:continue
+            if fp.get("type")=="LinearRing":fp={"type":"Polygon","coordinates":[fp["coordinates"]]}
+            if not area.intersects(shape(fp)):continue
+            covered=[]
+            for tid,n in db.execute("""SELECT territory,count(*) FROM observation
+            WHERE source='s2_l2' AND asset=? AND valid=1 GROUP BY territory""",(asset,)):
+                if tid in selected and n:covered.append({"territory":tid,"valid_values":n})
+            if not covered:continue
+            props={"datetime":datetime.fromtimestamp(float(stamp)/1000,timezone.utc).isoformat(),
+                   "platform":p.get("SPACECRAFT_NAME"),"eo:cloud_cover":p.get("CLOUDY_PIXEL_PERCENTAGE"),
+                   "archive_source":"DeltaX-EarthEngine","stored_territories":covered,"archive_asset":asset}
+            out.append({"type":"Feature","id":asset,"collection":"sentinel-2-l2a","geometry":fp,"properties":props,"assets":{},"links":[]})
+    except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
+    finally:db.close()
+    return {"type":"FeatureCollection","features":sorted(out,key=lambda x:x["properties"]["datetime"]),"numberMatched":len(out),"links":[],"source":"DeltaX-EarthEngine","scope":"stored acquisitions only; counts refer to archived territories, not to every pixel in the request"}
