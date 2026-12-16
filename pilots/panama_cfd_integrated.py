@@ -54,6 +54,32 @@ def layer(path,tid,band,xx,yy,inside):
     a[~inside]=np.nan
     return a,{'band':band,'valid_samples':len(p),'assets':sorted(set(r[0] for r in rows)),'mapping':'nearest native observation inside archived perimeter'}
 
+def archived_forcing(series,seconds):
+    # Instantaneous ERA5 references are timestamped at the hour; hourly
+    # precipitation increments end at that hour. Align both on the same clock.
+    # No extension beyond the available timestamps or across missing hours.
+    series=sorted(series,key=lambda row:row['stamp_ms'])
+    w=series[0]; start_ms=w['stamp_ms']
+    near_surface=[];forcing=[]
+    for i,row in enumerate(series):
+        time_s=(row['stamp_ms']-start_ms)/1000
+        if i and time_s!=near_surface[-1]['time_s']+3600:
+            raise ValueError('missing hourly atmospheric reference')
+        u,v,t,td=[row[b] for b in BANDS]
+        pressure=row.get('surface_pressure');skin=row.get('skin_temperature')
+        if pressure is None or skin is None or not np.isfinite([u,v,t,td,pressure,skin]).all() or not (180<t<350 and 180<td<350 and 50000<pressure<110000 and 180<skin<350):
+            raise ValueError('missing or invalid archived atmospheric reference')
+        e=611.2*np.exp(17.67*(td-273.15)/(td-29.65)); vapor=float(.622*e/(pressure-e))
+        near_surface.append(dict(time_s=time_s,u10=u,v10=v,t2=t,vapor2=vapor,pressure=pressure,skin_temperature=skin,source_asset=row['asset']))
+        if i:
+            rain=row.get('total_precipitation_hourly')
+            if rain is None or not np.isfinite(rain) or rain<0:
+                raise ValueError('missing or invalid archived hourly rainfall; no invented gap filling')
+            forcing.append(dict(start_s=time_s-3600,end_s=time_s,precipitation_kg_m2_s=rain*1000/3600,source_asset=row['asset']))
+        if time_s>=seconds:break
+    if not forcing or forcing[-1]['end_s']<seconds:raise ValueError('archived weather does not cover requested duration')
+    return w,start_ms,near_surface,forcing
+
 def prepare(root,tid,dz,top,seconds):
     dem=root/'dem/panama-dem_copernicus.sqlite'
     met=root/'weather/panama-era5_land.sqlite'
@@ -79,29 +105,7 @@ def prepare(root,tid,dz,top,seconds):
     nz=int(round(top/dz))
     if not np.isclose(nz*dz,top):raise ValueError('vertical levels must share common ceiling')
     with base.open_db(met) as c: reference,w,series=weather(c,tid)
-    # Instantaneous ERA5 references are timestamped at the hour; hourly
-    # precipitation increments end at that hour. Align both on the same clock.
-    # No extension beyond the available timestamps or across missing hours.
-    series=sorted(series,key=lambda row:row['stamp_ms'])
-    w=series[0]; start_ms=w['stamp_ms']
-    near_surface=[];forcing=[]
-    for i,row in enumerate(series):
-        time_s=(row['stamp_ms']-start_ms)/1000
-        if i and time_s!=near_surface[-1]['time_s']+3600:
-            raise ValueError('missing hourly atmospheric reference')
-        u,v,t,td=[row[b] for b in BANDS]
-        pressure=row.get('surface_pressure');skin=row.get('skin_temperature')
-        if pressure is None or skin is None or not np.isfinite([u,v,t,td,pressure,skin]).all() or not (180<t<350 and 180<td<350 and 50000<pressure<110000 and 180<skin<350):
-            raise ValueError('missing or invalid archived atmospheric reference')
-        e=611.2*np.exp(17.67*(td-273.15)/(td-29.65)); vapor=float(.622*e/(pressure-e))
-        near_surface.append(dict(time_s=time_s,u10=u,v10=v,t2=t,vapor2=vapor,pressure=pressure,skin_temperature=skin,source_asset=row['asset']))
-        if i:
-            rain=row.get('total_precipitation_hourly')
-            if rain is None or not np.isfinite(rain) or rain<0:
-                raise ValueError('missing or invalid archived hourly rainfall; no invented gap filling')
-            forcing.append(dict(start_s=time_s-3600,end_s=time_s,precipitation_kg_m2_s=rain*1000/3600,source_asset=row['asset']))
-        if time_s>=seconds:break
-    if not forcing or forcing[-1]['end_s']<seconds:raise ValueError('archived weather does not cover requested duration')
+    w,start_ms,near_surface,forcing=archived_forcing(series,seconds)
     initial=near_surface[0]
     u,v,t,vapor=(initial[k] for k in ('u10','v10','t2','vapor2'))
     layers={};sources={}
