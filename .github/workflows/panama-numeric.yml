@@ -7,11 +7,6 @@ on:
         type: choice
         options: [lidar, all]
         default: lidar
-      gedi_history_start:
-        description: "Earliest date to look for valid GEDI monthly cells (newest first)"
-        type: string
-        default: "2019-03-25"
-        required: true
       nasa_start:
         description: "Explicit beginning of native NASA recovery window"
         type: string
@@ -23,7 +18,7 @@ on:
         default: "2026-11-30"
         required: true
       native_nasa:
-        description: "Recover original GEDI and ATL08 observations"
+        description: "Recover original ATL08 observations"
         type: boolean
         default: true
       publish_public_projection:
@@ -36,11 +31,12 @@ permissions:
   id-token: write
 jobs:
   extract:
+    if: ${{ inputs.scope == 'all' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        source: ${{ fromJSON(inputs.scope == 'all' && '["soil_carbon","soil_density","soil_sand","soil_silt","soil_clay","soil_ph","soil_nitrogen","soil_cec","soil_fragments","soil_stock","s2_l1","s2_l2","era5_land","gpm","s2_cloud","s1","landsat8","landsat9","dynamic_world","gedi_biomass","gedi_height","gedi_canopy","modis_lst","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","smap","s5_co","s5_no2","s5_so2","s5_ch4","s5_o3","s5_hcho","s5_aerosol","s5_aerosol_height","s5_cloud","lights","sea_temp","chirps","era5_daily"]' || '["gedi_biomass","gedi_height","gedi_canopy"]') }}
+        source: ["soil_carbon","soil_density","soil_sand","soil_silt","soil_clay","soil_ph","soil_nitrogen","soil_cec","soil_fragments","soil_stock","s2_l1","s2_l2","era5_land","gpm","s2_cloud","s1","landsat8","landsat9","dynamic_world","modis_lst","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","smap","s5_co","s5_no2","s5_so2","s5_ch4","s5_o3","s5_hcho","s5_aerosol","s5_aerosol_height","s5_cloud","lights","sea_temp","chirps","era5_daily"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,14 +67,9 @@ jobs:
       - name: Extract numeric data only
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
-          GEDI_HISTORY_START: ${{ inputs.gedi_history_start }}
         run: |
           SOURCE="${{ matrix.source }}"
-          if [[ "$SOURCE" == gedi_* ]]; then
-            python -u pilots/panama_numeric.py --source "$SOURCE" --output "panama-$SOURCE.sqlite" --gedi-history-start "$GEDI_HISTORY_START"
-          else
-            python -u pilots/panama_numeric.py --source "$SOURCE" --output "panama-$SOURCE.sqlite"
-          fi
+          python -u pilots/panama_numeric.py --source "$SOURCE" --output "panama-$SOURCE.sqlite"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -93,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [GEDI_L2A_V2, GEDI_L2B_V2, GEDI_L4A_V3, ATL08_V7]
+        product: [ATL08_V7]
     steps:
       - uses: actions/checkout@v4
         with:
