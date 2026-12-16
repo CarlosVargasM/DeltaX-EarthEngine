@@ -1,0 +1,31 @@
+name: Panama recent ICESat-2 access test
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/panama-icesat-access-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests shapely earthaccess
+      - name: Test catalog and authenticated HDF5 signature only
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+          EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+          EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+        run: python -u pilots/probe_icesat_recent.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panama-icesat-access-probe
+          path: panama-icesat-access-probe.json
+          if-no-files-found: error
