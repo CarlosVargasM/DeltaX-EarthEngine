@@ -12,10 +12,7 @@ from shapely.geometry import Point, mapping, shape
 from shapely.ops import unary_union
 
 IDS={"PA-PNM-01","PA-ANCON-01","PA-BIOMUSEO-01"}
-PRODUCTS={"GEDI_L2A_V2":{"short_name":"GEDI02_A","version":"002"},
-          "GEDI_L2B_V2":{"short_name":"GEDI02_B","version":"002"},
-          "GEDI_L4A_V3":{"short_name":"GEDI_L4A_AGB_Density_V3_2508"},
-          "ATL08_V7":{"short_name":"ATL08","version":"007"}}
+PRODUCTS={"ATL08_V7":{"short_name":"ATL08","version":"007"}}
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS scope(id TEXT PRIMARY KEY, geometry TEXT NOT NULL, snapshot_sha256 TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS granule(product TEXT,id TEXT,start TEXT,end TEXT,status TEXT NOT NULL,detail TEXT,PRIMARY KEY(product,id));
@@ -60,17 +57,17 @@ def pick(group,*names):
         if n in group and isinstance(group[n],h5py.Dataset):return group[n]
     raise ValueError("Missing required coordinate fields "+str(names))
 def extract(db,path,product,gr,geoms,window=None):
+    if product not in PRODUCTS:raise ValueError("Disabled or unsupported product")
     gid=gr["id"]; filename=path.name; total=0; union=unary_union(list(geoms.values()))
     with h5py.File(path,"r") as h:
         meta={"root_attributes":attrs(h)}
         if "ancillary_data/atlas_sdp_gps_epoch" in h:meta["atlas_sdp_gps_epoch"]=native(h["ancillary_data/atlas_sdp_gps_epoch"][()])
         db.execute("INSERT OR IGNORE INTO source_file VALUES(?,?,?,?,?,?)",(product,gid,filename,digest(path),path.stat().st_size,encoded(meta)))
-        beams=[b for b in h if re.fullmatch(r"gt[123][lr]",b)] if product=="ATL08_V7" else [b for b in h if b.startswith("BEAM")]
+        beams=[b for b in h if re.fullmatch(r"gt[123][lr]",b)]
         if not beams:raise ValueError("No native beams")
         for beam in beams:
-            group=h[beam]["land_segments"] if product=="ATL08_V7" else h[beam]
-            if product=="ATL08_V7":latds,londs=pick(group,"latitude"),pick(group,"longitude")
-            else:latds,londs=pick(group,"lat_lowestmode","geolocation/lat_lowestmode"),pick(group,"lon_lowestmode","geolocation/lon_lowestmode")
+            group=h[beam]["land_segments"]
+            latds,londs=pick(group,"latitude"),pick(group,"longitude")
             lat,lon=np.asarray(latds[:]),np.asarray(londs[:]); n=len(lat)
             if lat.ndim!=1 or lat.shape!=lon.shape:raise ValueError("Coordinate shape mismatch")
             fields={}
@@ -128,7 +125,7 @@ def run(a):
     from lidar import discover,PRODUCTS as MRV_PRODUCTS
     from lidar_storage import download_originals
     import earthaccess
-    MRV_PRODUCTS.update(PRODUCTS)
+    MRV_PRODUCTS.clear();MRV_PRODUCTS.update(PRODUCTS)
     if date.fromisoformat(a.start)>date.fromisoformat(a.end):raise ValueError("Reversed dates")
     window=None
     if a.clip_window:
