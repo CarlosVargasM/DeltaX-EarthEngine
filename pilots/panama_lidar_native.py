@@ -3,7 +3,7 @@ No acquisition on import; no invented values, interpolation or quality-based exc
 """
 import argparse, hashlib, json, math, os, re, sqlite3, sys
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import h5py
 import numpy as np
@@ -59,7 +59,7 @@ def pick(group,*names):
     for n in names:
         if n in group and isinstance(group[n],h5py.Dataset):return group[n]
     raise ValueError("Missing required coordinate fields "+str(names))
-def extract(db,path,product,gr,geoms):
+def extract(db,path,product,gr,geoms,window=None):
     gid=gr["id"]; filename=path.name; total=0; union=unary_union(list(geoms.values()))
     with h5py.File(path,"r") as h:
         meta={"root_attributes":attrs(h)}
@@ -84,7 +84,15 @@ def extract(db,path,product,gr,geoms):
             ii=np.flatnonzero(ok);ii=ii[intersects_xy(union,lon[ii],lat[ii])]
             def save(i,sub,y,x,payload):
                 nonlocal total
-                dt=payload.get("delta_time")
+                dt=payload.get("delta_time",payload.get("parent_delta_time"))
+                if window is not None:
+                    if not isinstance(dt,(int,float)) or not math.isfinite(dt):
+                        raise ValueError("Missing native observation time")
+                    if product=="ATL08_V7":
+                        epoch=np.asarray(h["ancillary_data/atlas_sdp_gps_epoch"][()]).reshape(-1)
+                        if len(epoch)!=1 or float(epoch[0])!=1198800018.0:raise ValueError("Unexpected ATL08 epoch")
+                    # Both declared mission epochs are 2018-01-01 UTC. No leap seconds since then as of the authorized 2026 window.
+                    if not window[0]<=dt<window[1]:return
                 if not isinstance(dt,(int,float)):dt=None
                 for tid,g in geoms.items():
                     if not g.covers(Point(float(x),float(y))):continue
@@ -122,6 +130,10 @@ def run(a):
     import earthaccess
     MRV_PRODUCTS.update(PRODUCTS)
     if date.fromisoformat(a.start)>date.fromisoformat(a.end):raise ValueError("Reversed dates")
+    window=None
+    if a.clip_window:
+        epoch=date(2018,1,1)
+        window=((date.fromisoformat(a.start)-epoch).days*86400,(date.fromisoformat(a.end)+timedelta(days=1)-epoch).days*86400)
     geoms,sha=scope(a.scope);db=open_db(a.output,geoms,sha)
     try:
         if os.environ.get("EARTHDATA_TOKEN"):
@@ -139,7 +151,7 @@ def run(a):
                 if not paths:raise ValueError("No HDF5 files")
                 for path in paths:
                     if not h5py.is_hdf5(path):raise ValueError("Invalid HDF5")
-                    extract(db,path,a.product,gr,geoms)
+                    extract(db,path,a.product,gr,geoms,window)
                 db.execute("INSERT OR REPLACE INTO granule VALUES(?,?,?,?,?,?)",(a.product,gr["id"],gr["start"],gr["end"],"processed",None));db.commit()
             except Exception as e:
                 db.rollback();failed+=1
@@ -156,5 +168,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--product",required=True,choices=PRODUCTS);p.add_argument("--start",required=True);p.add_argument("--end",required=True)
     p.add_argument("--scope",default="pilots/panama_nov2026.geojson");p.add_argument("--output",required=True);p.add_argument("--mrv-engine",required=True)
-    p.add_argument("--originals",default=os.environ.get("DELTAX_LIDAR_ORIGINALS","lidar-originals"))
+    p.add_argument("--clip-window",action="store_true",help="Exclude native centers outside authorized UTC dates");p.add_argument("--originals",default=os.environ.get("DELTAX_LIDAR_ORIGINALS","lidar-originals"))
     run(p.parse_args())
