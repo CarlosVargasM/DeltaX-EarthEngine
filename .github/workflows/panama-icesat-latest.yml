@@ -1,0 +1,24 @@
+name: Panama latest ICESat-2 catalogue availability
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/panama-icesat-latest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests shapely
+      - run: python -u pilots/probe_icesat_latest.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panama-icesat-latest
+          path: panama-icesat-latest.json
