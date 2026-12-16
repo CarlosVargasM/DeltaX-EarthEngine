@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 0c461e92e46c9588b53bfc031752bc0dcc42504d
+          ref: a66d87eb63ecff22f774cb46a4e25ce1faca2d1c
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -73,7 +73,7 @@ jobs:
           python - <<'PY'
           import sqlite3, pathlib, json, sys
           sys.path.insert(0,'pilots')
-          from panama_cfd_integrated import weather, NAMES
+          from panama_cfd_integrated import weather, NAMES, archived_forcing
           for p in pathlib.Path('audit').rglob('*.sqlite'):
               with sqlite3.connect(p) as c:
                   print('ARCHIVE',p.name,c.execute('PRAGMA integrity_check').fetchone())
@@ -84,6 +84,12 @@ jobs:
                               ref,w,rows=weather(c,tid)
                               stamps=sorted(r['stamp_ms'] for r in rows)
                               print('WEATHER_COVERAGE',tid,ref,len(stamps),stamps[0],stamps[-1],[(a,b) for a,b in zip(stamps,stamps[1:]) if b-a!=3600000])
+                              seconds=(stamps[-1]-stamps[0])/1000
+                              try:
+                                  _,start,near,rain=archived_forcing(rows,seconds)
+                                  print('TEMPORAL_FORCING_VALID',tid,'reference',ref,'seconds',seconds,'timestamps',len(near),'rain_intervals',len(rain))
+                              except (ValueError,KeyError) as exc:
+                                  print('TEMPORAL_FORCING_UNAVAILABLE',tid,str(exc))
                           except ValueError as exc:
                               print('WEATHER_UNAVAILABLE',tid,str(exc))
           from panama_cfd_integrated import layer, base
@@ -125,7 +131,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-ClimateIntelligence
-          ref: 0c461e92e46c9588b53bfc031752bc0dcc42504d
+          ref: a66d87eb63ecff22f774cb46a4e25ce1faca2d1c
           path: shared-cfd
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -149,7 +155,7 @@ jobs:
       - name: Execute territorial CFD and render integrated scene
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
-          CFD_REVISION: 0c461e92e46c9588b53bfc031752bc0dcc42504d
+          CFD_REVISION: a66d87eb63ecff22f774cb46a4e25ce1faca2d1c
           TERRITORY: ${{ matrix.territory }}
           CFD_SECONDS: ${{ inputs.seconds }}
           CFD_FRAMES: ${{ inputs.frames }}
