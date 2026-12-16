@@ -1,0 +1,24 @@
+name: Panama free public LiDAR inventory
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/panama-public-lidar.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests shapely
+      - run: python -u pilots/probe_public_lidar.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panama-public-lidar-inventory
+          path: panama-public-lidar-inventory.json
