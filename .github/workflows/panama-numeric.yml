@@ -10,7 +10,7 @@ on:
       gedi_history_start:
         description: "Earliest date to look for valid GEDI monthly cells (newest first)"
         type: string
-        default: "2019-04-01"
+        default: "2019-03-25"
         required: true
       nasa_start:
         description: "Explicit beginning of native NASA recovery window"
