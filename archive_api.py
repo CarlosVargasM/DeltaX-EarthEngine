@@ -147,3 +147,36 @@ def power_solar(req:PowerSolarRequest):
     try:original=json.loads(path.read_text())
     except (OSError,ValueError) as e:raise HTTPException(503,"Archived solar response unreadable") from e
     return {"archive_source":"DeltaX-EarthEngine","original_source":"NASA POWER solar","archive_sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"payload":original}
+
+@app.get("/api/satellite/observations")
+def observations(territory:str,source:str,band:str|None=None):
+    """Stream all native cell records for a stored territory and product, retaining validity masks."""
+    from fastapi.responses import StreamingResponse
+    mounts={"s2_l2":"DELTAX_EE_S2_SQL","dem_copernicus":"DELTAX_EE_DEM_SQL"}
+    configured=os.environ.get(mounts.get(source,"")) if source in mounts else None
+    # Additional original SQL partitions may be mounted by product in a private archive directory.
+    if not configured:
+        root=os.environ.get("DELTAX_EE_SQL_DIR")
+        if root and source.replace("_","").isalnum():configured=str(Path(root)/("panama-"+source+".sqlite"))
+    if not configured or not Path(configured).is_file():raise HTTPException(503,"Requested native SQL archive not mounted")
+    db=sqlite3.connect(Path(configured).resolve().as_uri()+"?mode=ro",uri=True,check_same_thread=False)
+    db.row_factory=sqlite3.Row
+    try:
+        if not db.execute("SELECT 1 FROM territory WHERE id=?",(territory,)).fetchone():
+            raise HTTPException(404,"Territory absent from EarthEngine archive")
+        sql="""SELECT o.*,g.crs,g.transform,a.stamp,a.collection,v.dtype
+        FROM observation o JOIN grid g ON g.id=o.grid JOIN acquisition a ON a.source=o.source AND a.asset=o.asset
+        JOIN variable v ON v.source=o.source AND v.asset=o.asset AND v.band=o.band AND v.grid=o.grid
+        WHERE o.territory=? AND o.source=?"""
+        args=[territory,source]
+        if band is not None:sql+=" AND o.band=?";args.append(band)
+        sql+=" ORDER BY o.asset,o.band,o.grid,o.row,o.col"
+        cursor=db.execute(sql,args)
+    except Exception:
+        db.close();raise
+    def lines():
+        try:
+            for row in cursor:
+                yield json.dumps({**dict(row),"archive_source":"DeltaX-EarthEngine"},allow_nan=False)+"\n"
+        finally:db.close()
+    return StreamingResponse(lines(),media_type="application/x-ndjson")
