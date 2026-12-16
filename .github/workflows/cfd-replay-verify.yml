@@ -1,0 +1,52 @@
+name: Verify full CFD replay
+on:
+  workflow_run:
+    workflows: ["Panama CFD integrated three territories"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        territory: [PA-PNM-01, PA-ANCON-01, PA-BIOMUSEO-01]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install numpy scipy pyproj shapely
+      - name: Reuse archived simulation and native relief
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id || '49875964378' }}
+          SITE: ${{ matrix.territory }}
+        run: |
+          gh run download "$RUN" --name "CFD-numeric-$SITE" --dir archived
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
+          gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=next(Path('archived').rglob('manifest.json'))
+          m=json.loads(p.read_text())
+          assert len(list(p.parent.glob('frame_*.npz')))==m['diagnostics']['steps']+1
+          PY
+          python pilots/panama_native_view.py --archived archived --sources baseline --out replay.html
+      - run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          node pilots/test_cfd_dynamic.cjs replay.html
+          node - <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();await p.goto(require('url').pathToFileURL(require('path').resolve('replay.html')).href);await p.waitForFunction(()=>window.cfdState);await p.selectOption('#speed','30');await p.waitForFunction(()=>cfdState().visitedFrames===cfdState().totalFrames,null,{timeout:0});console.log('ALL_FRAMES_RENDERED',await p.evaluate(()=>cfdState()));}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-replay-${{ matrix.territory }}
+          path: replay.html
