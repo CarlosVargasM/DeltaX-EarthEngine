@@ -9,7 +9,6 @@ permissions:
   actions: read
 jobs:
   replay:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -27,7 +26,9 @@ jobs:
           RUN: ${{ github.event.workflow_run.id || '49875964378' }}
           SITE: ${{ matrix.territory }}
         run: |
-          gh run download "$RUN" --name "CFD-numeric-$SITE" --dir archived
+          if ! gh run download "$RUN" --name "CFD-numeric-$SITE" --dir archived; then
+            gh run download "$RUN" --name "CFD-10m-refinement-$SITE" --dir archived
+          fi
           gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
           gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
           python - <<'PY'
@@ -37,7 +38,9 @@ jobs:
           m=json.loads(p.read_text())
           assert len(list(p.parent.glob('frame_*.npz')))==m['diagnostics']['steps']+1
           PY
-          python pilots/panama_native_view.py --archived archived --sources baseline --out replay.html
+          ROOT=$(find archived -name source_provenance.json -printf '%h\n' | head -n 1)
+          test -n "$ROOT"
+          python pilots/panama_native_view.py --archived "$ROOT" --sources baseline --out replay.html
       - run: |
           npm install --no-save playwright
           npx playwright install chromium
