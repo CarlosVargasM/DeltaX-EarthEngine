@@ -4,7 +4,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 START="2026-12-02"; END="2026-12-16"; EXCLUSIVE="2026-12-17"
 IDS={"PA-PNM-01","PA-ANCON-01","PA-BIOMUSEO-01"}
-NATIVE=("GEDI_L2A_V2","GEDI_L2B_V2","GEDI_L4A_V3","ATL08_V7")
+NATIVE=("ATL08_V7",)
 def sources():
     tree=ast.parse(Path("pilots/panama_numeric.py").read_text())
     return ast.literal_eval(next(n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="SOURCES" for t in n.targets)))
