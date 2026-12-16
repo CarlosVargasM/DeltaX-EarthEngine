@@ -1,0 +1,24 @@
+name: Smithsonian alternative public file access
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/panama-smithsonian-dataone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - run: python pilots/probe_smithsonian_dataone.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smithsonian-dataone-probe
+          path: smithsonian-dataone-probe.json
