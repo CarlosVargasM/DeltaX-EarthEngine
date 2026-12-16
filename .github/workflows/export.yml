@@ -1,0 +1,37 @@
+name: Shared archive export (existing files only)
+on:
+  push:
+    branches: [shared-satellite-archive]
+    paths: ['export.py','.github/workflows/export.yml','RUN_EXPORT']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install shapely affine
+      - name: Restore existing central artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir archive/dem
+          gh run download 49369615283 --name panama-nov2026-s2_l2 --dir archive/s2
+      - run: python export.py
+      - name: Publish read-only derived files within central repository
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Update shared archive from previously stored data [skip ci]'
+          git push origin HEAD:shared-satellite-archive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-satellite-static
+          path: data/

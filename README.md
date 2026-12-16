@@ -1,2 +1,2 @@
-# DeltaX-EarthEngine
-Independent satellite data acquisition, geospatial processing and Earth observation engine.
+# Shared satellite archive export
+This branch contains only the static export workflow and its read-only products. It does not acquire satellite data. Original SQL remains in the central archive artifacts. Only native DEM records for three public Panama parks and scene metadata are exposed. No private cooperative observations or original SQL are published. Other projects read these files from this central repository; absence is not replaced by a provider request.
