@@ -185,7 +185,7 @@ def observations(territory:str,source:str,band:str|None=None):
 def lidar_observations(territory:str,product:str):
     """Stream original numerical HDF5 records already stored centrally; no network acquisition."""
     from fastapi.responses import StreamingResponse
-    products={"GEDI_L2A_V2","GEDI_L2B_V2","GEDI_L4A_V3","ATL08_V7"}
+    products={"ATL08_V7"}
     if product not in products:raise HTTPException(400,"Unsupported native LiDAR product")
     root=os.environ.get("DELTAX_EE_LIDAR_SQL_DIR")
     path=Path(root)/("panama-native-"+product+".sqlite") if root else None
