@@ -1,0 +1,31 @@
+name: CHMv2 Panama source discovery
+on:
+  push:
+    branches: [shared-satellite-archive]
+    paths: ['.github/workflows/chmv2-panama.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect official public S3 layout
+        run: |
+          aws s3 ls --no-sign-request s3://dataforgood-fb-data/forests/v2/global/dinov3_global_chm_v2_ml3/ | tee chm-layout.txt
+          python - <<'PY'
+          import json
+          d=json.load(open('data/dem.json'))
+          def points(x):
+              if isinstance(x[0],(int,float)): yield x
+              else:
+                  for a in x: yield from points(a)
+          for k,g in d['territories'].items():
+              p=list(points(g['coordinates']))
+              print(k,min(x[0] for x in p),min(x[1] for x in p),max(x[0] for x in p),max(x[1] for x in p))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chmv2-source-layout
+          path: chm-layout.txt
