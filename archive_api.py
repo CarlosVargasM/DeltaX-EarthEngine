@@ -46,3 +46,35 @@ def elevation(req:ElevationRequest):
         return {"source":"DeltaX-EarthEngine","elevation":out,"native_cells":provenance,"method":"read stored native cell; no interpolation or external acquisition"}
     except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
     finally:db.close()
+
+@app.get("/api/satellite/chirps3-rnl")
+def chirps3_rnl(day:str,lon:float,lat:float):
+    """Read the exact WFP CHIRPS3 RNL product from the centrally mounted archive."""
+    from datetime import date
+    from hashlib import sha256
+    try:d=date.fromisoformat(day)
+    except ValueError:raise HTTPException(400,"Invalid date")
+    if not (math.isfinite(lon) and math.isfinite(lat) and -180<=lon<180 and -60<lat<60):
+        raise HTTPException(400,"Outside product coverage")
+    configured=os.environ.get("DELTAX_EE_CHIRPS3_RNL_DIR")
+    if not configured:raise HTTPException(503,"Exact CHIRPS3 RNL archive is not mounted")
+    path=Path(configured)/f"{d:%Y/%m/%d}/chirps-v3.0.rnl.{d:%Y.%m.%d}.tif"
+    original=f"https://data.source.coop/wfp/chirps-rnl-daily/v3.0/{d:%Y/%m/%d}/chirps-v3.0.rnl.{d:%Y.%m.%d}.tif"
+    out={"archive_source":"DeltaX-EarthEngine","source":"WFP HDC / UCSB CHIRPS3 RNL","doi":"10.15780/G2JQ0P","date":day,"rain_mm":None,
+         "resolution_deg":0.05,"asset_url":original,"status":"unavailable","location_method":"native_pixel_point","release_status":"not_verified"}
+    if not path.is_file():return out
+    import rasterio
+    with rasterio.open(path) as ds:
+        x,y=Transformer.from_crs("EPSG:4326",ds.crs,always_xy=True).transform(lon,lat)
+        if not (ds.bounds.left<=x<ds.bounds.right and ds.bounds.bottom<y<=ds.bounds.top):
+            out["status"]="outside_raster";return out
+        v=next(ds.sample([(x,y)],masked=True))[0]
+        if not getattr(v,"mask",False):
+            raw=float(v)
+            if math.isfinite(raw):out["raw_value"]=raw
+            if math.isfinite(raw) and raw>=0 and raw!=ds.nodata:
+                out.update(rain_mm=raw,status="gridded_estimate")
+            else:out["status"]="nodata"
+        else:out["status"]="nodata"
+        row,col=ds.index(x,y);out["native_cell"]=[row,col]
+    return out
