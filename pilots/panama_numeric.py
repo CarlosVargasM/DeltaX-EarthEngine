@@ -124,6 +124,8 @@ def fetch_band(db,tid,geom,source,asset,im,band):
             db.executemany("INSERT INTO observation VALUES(?,?,?,?,?,?,?,?,?)",rows)
     return expected,valid
 
+GEDI_PRIMARY = {"gedi_biomass":"agbd","gedi_height":"rh98","gedi_canopy":"cover"}
+
 def run(args):
     creds,_=google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine","https://www.googleapis.com/auth/cloud-platform"])
     creds.refresh(Request());ee.Initialize(credentials=creds,project=os.environ["GEE_PROJECT_ID"])
@@ -134,11 +136,13 @@ def run(args):
     failed=0
     for source,kind,coll in SOURCES:
         if args.source and source!=args.source:continue
+        history=source in GEDI_PRIMARY and bool(args.gedi_history_start)
+        covered=set()
         try:
             if kind=="S": imgs=[ee.Image(coll)]
             else:
                 c=ee.ImageCollection(coll).filterBounds(allgeom)
-                if kind=="C":c=c.filterDate(args.start,args.end)
+                if kind=="C":c=c.filterDate(args.gedi_history_start if history else args.start,args.end)
                 # Static tiled products retain all intersecting tiles; annual products latest date.
                 else:
                     if source not in ("dem_copernicus","dem_alos"):
@@ -153,13 +157,17 @@ def run(args):
                 for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","", "no_acquisition",0,0,None))
                 db.commit()
             for im in imgs:
+                if history and covered==set(geoms):break
                 info=im.getInfo(); props=info.get("properties",{})
                 asset=info.get("id") or props.get("system:index") or coll
                 stamp=props.get("system:time_start")
                 db.execute("INSERT OR IGNORE INTO acquisition VALUES(?,?,?,?,?,?)",(source,asset,str(stamp) if stamp is not None else None,kind,coll,json.dumps(props,default=str)))
                 db.commit()
-                for band in [b["id"] for b in info["bands"]]:
+                bands=[b["id"] for b in info["bands"]]
+                if history and GEDI_PRIMARY[source] not in bands:raise ValueError("Missing GEDI science band")
+                for band in bands:
                     for tid,g in geoms.items():
+                        if history and tid in covered:continue
                         old=db.execute("SELECT status FROM progress WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band)).fetchone()
                         if old and old[0]=="done":continue
                         try:
@@ -171,6 +179,15 @@ def run(args):
                             db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"error",None,None,str(ex)[:2000]));db.commit()
                             print("ERROR",tid,source,asset,band,str(ex)[:400],flush=True)
                             if "daily_eecu_usage_time" in str(ex): raise
+                if history:
+                    for tid in set(geoms)-covered:
+                        hit=db.execute("SELECT valid FROM progress WHERE territory=? AND source=? AND asset=? AND band=? AND status='done'",(tid,source,asset,GEDI_PRIMARY[source])).fetchone()
+                        if hit and hit[0]>0:
+                            covered.add(tid)
+                            print("GEDI_LATEST_WITH_VALID_CELLS",tid,source,asset,hit[0],flush=True)
+            if history:
+                for tid in set(geoms)-covered:
+                    print("GEDI_NO_VALID_SCIENCE_CELL_IN_WINDOW",tid,source,args.gedi_history_start,args.end,flush=True)
         except Exception as ex:
             failed+=1
             for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","","error",None,None,str(ex)[:2000]))
@@ -181,4 +198,4 @@ def run(args):
     db.close()
     if failed:raise SystemExit(1)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01");p.add_argument("--source");p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
+    p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01");p.add_argument("--gedi-history-start",help="Explicit earlier date for GEDI only; newest valid science cells per territory");p.add_argument("--source");p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
