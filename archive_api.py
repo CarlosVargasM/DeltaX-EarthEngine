@@ -121,3 +121,29 @@ def scene_search(req:SceneSearch):
     except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
     finally:db.close()
     return {"type":"FeatureCollection","features":sorted(out,key=lambda x:x["properties"]["datetime"]),"numberMatched":len(out),"links":[],"source":"DeltaX-EarthEngine","scope":"stored acquisitions only; counts refer to archived territories, not to every pixel in the request"}
+
+class PowerSolarRequest(BaseModel):
+    temporal:str
+    scope:str
+    parameters:dict[str,str]
+
+@app.post("/api/satellite/nasa-power-solar")
+def power_solar(req:PowerSolarRequest):
+    """Read an exact previously archived NASA POWER solar response, never acquire one."""
+    import hashlib
+    from urllib.parse import urlencode
+    if req.temporal not in ("daily","monthly") or req.scope not in ("point","regional"):
+        raise HTTPException(400,"Invalid NASA POWER solar query")
+    p=req.parameters
+    if p.get("parameters")!="ALLSKY_SFC_SW_DWN" or p.get("format","").lower()!="json":
+        raise HTTPException(400,"Only the authorized solar product is accepted")
+    allowed={"parameters","community","start","end","format","latitude","longitude","latitude-min","latitude-max","longitude-min","longitude-max"}
+    if set(p)-allowed:raise HTTPException(400,"Unexpected solar query parameter")
+    configured=os.environ.get("DELTAX_EE_POWER_SOLAR_DIR")
+    if not configured:raise HTTPException(503,"Exact NASA POWER solar archive not mounted")
+    key=hashlib.sha256(json.dumps([req.temporal,req.scope,sorted(p.items())],separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
+    path=Path(configured)/(key+".json")
+    if not path.is_file():raise HTTPException(404,"Exact archived solar response not available")
+    try:original=json.loads(path.read_text())
+    except (OSError,ValueError) as e:raise HTTPException(503,"Archived solar response unreadable") from e
+    return {"archive_source":"DeltaX-EarthEngine","original_source":"NASA POWER solar","archive_sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"payload":original}
