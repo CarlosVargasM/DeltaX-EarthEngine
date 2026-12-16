@@ -1,4 +1,4 @@
-name: Panama free public LiDAR inventory
+name: Panama IGN and Smithsonian public LiDAR access
 on:
   push:
     branches: [main]
