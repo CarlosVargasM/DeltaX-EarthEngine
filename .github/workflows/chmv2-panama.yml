@@ -25,7 +25,33 @@ jobs:
               p=list(points(g['coordinates']))
               print(k,min(x[0] for x in p),min(x[1] for x in p),max(x[0] for x in p),max(x[1] for x in p))
           PY
+      - name: Select intersecting CHMv2 tiles and recover source files
+        run: |
+          pip install shapely
+          aws s3 cp --no-sign-request s3://dataforgood-fb-data/forests/v2/global/dinov3_global_chm_v2_ml3/tiles.geojson /tmp/tiles.geojson
+          python - <<'PY'
+          import json, subprocess, pathlib
+          from shapely.geometry import shape
+          base='s3://dataforgood-fb-data/forests/v2/global/dinov3_global_chm_v2_ml3/'
+          parks={k:shape(v) for k,v in json.load(open('data/dem.json'))['territories'].items()}
+          tiles=json.load(open('/tmp/tiles.geojson'))['features']
+          selected=[f for f in tiles if any(shape(f['geometry']).intersects(g) for g in parks.values())]
+          assert selected, 'No intersecting tiles'
+          pathlib.Path('chm-source').mkdir(exist_ok=True)
+          json.dump(selected,open('chm-source/tiles.json','w'))
+          print('SELECTED',json.dumps([f['properties'] for f in selected]))
+          listing=subprocess.check_output(['aws','s3','ls','--recursive','--no-sign-request',base+'chm/'],text=True)
+          keys=[x.split(maxsplit=3)[3] for x in listing.splitlines() if len(x.split(maxsplit=3))==4]
+          for f in selected:
+              vals=[str(v) for v in f['properties'].values() if isinstance(v,(str,int))]
+              matches=[k for k in keys if k.lower().endswith(('.tif','.tiff')) and any(pathlib.PurePosixPath(k).stem==pathlib.PurePosixPath(v).stem for v in vals)]
+              if len(matches)!=1: raise RuntimeError('Unresolved tile identity: '+str(f['properties']))
+              k=matches[0]
+              subprocess.run(['aws','s3','cp','--no-sign-request','s3://dataforgood-fb-data/'+k,'chm-source/'+pathlib.PurePosixPath(k).name],check=True)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: chmv2-source-layout
-          path: chm-layout.txt
+          path: |
+            chm-layout.txt
+            chm-source/
