@@ -1,0 +1,51 @@
+name: Verify consumer links to existing central static files
+on:
+  push:
+    branches: [shared-satellite-archive]
+    paths: ['.github/workflows/verify-consumers.yml','verify-consumers.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: shared-satellite-archive
+          path: mrv
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-Satellite
+          ref: bff6db12a6993e341e955190d1491f48bf92b9fc
+          path: satellite
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-Territory3D
+          ref: 38609329818f5bc865df538cfca118c614a2a480
+          path: territory3d
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-ClimateIntelligence
+          ref: 776ed0391aba30dc036747d901ff5921c2bc80d7
+          path: climate
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-NaturalResources
+          ref: bd04e43789eaf026072c2720f2daf4167b18ba23
+          path: water
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test satellite/src/scene-engine.test.mjs territory3d/tests/dem.test.mjs climate/tests/climate-engine.test.mjs climate/tests/regional-climate.test.mjs
+      - run: cd water && python -m unittest test_rainfall_wfp -v
+      - run: node verify-consumers.mjs | tee verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-static-consumers-verification
+          path: verification.json
