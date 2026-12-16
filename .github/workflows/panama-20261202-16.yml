@@ -1,8 +1,5 @@
 name: Panama numerical recovery 02-16 December 2026
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/panama-20261202-16.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"source":"era5_land","kind":"C"},{"source":"era5_daily","kind":"C"},{"source":"chirps","kind":"C"},{"source":"gpm","kind":"C"},{"source":"s2_l1","kind":"C"},{"source":"s2_l2","kind":"C"},{"source":"s2_cloud","kind":"C"},{"source":"s1","kind":"C"},{"source":"landsat8","kind":"C"},{"source":"landsat9","kind":"C"},{"source":"dynamic_world","kind":"C"},{"source":"gedi_biomass","kind":"C"},{"source":"gedi_height","kind":"C"},{"source":"gedi_canopy","kind":"C"},{"source":"modis_lst","kind":"C"},{"source":"modis_veg","kind":"C"},{"source":"modis_lai","kind":"C"},{"source":"modis_gpp","kind":"C"},{"source":"modis_et","kind":"C"},{"source":"modis_fire","kind":"C"},{"source":"smap","kind":"C"},{"source":"s5_co","kind":"C"},{"source":"s5_no2","kind":"C"},{"source":"s5_so2","kind":"C"},{"source":"s5_ch4","kind":"C"},{"source":"s5_o3","kind":"C"},{"source":"s5_hcho","kind":"C"},{"source":"s5_aerosol","kind":"C"},{"source":"s5_aerosol_height","kind":"C"},{"source":"s5_cloud","kind":"C"},{"source":"dem_copernicus","kind":"L"},{"source":"dem_srtm","kind":"S"},{"source":"dem_nasa","kind":"S"},{"source":"dem_alos","kind":"L"},{"source":"hydro","kind":"S"},{"source":"surface_water","kind":"S"},{"source":"forest","kind":"S"},{"source":"worldcover","kind":"L"},{"source":"population","kind":"L"},{"source":"lights","kind":"C"},{"source":"sea_temp","kind":"C"},{"source":"soil_carbon","kind":"S"},{"source":"soil_density","kind":"S"},{"source":"soil_sand","kind":"S"},{"source":"soil_silt","kind":"S"},{"source":"soil_clay","kind":"S"},{"source":"soil_ph","kind":"S"},{"source":"soil_nitrogen","kind":"S"},{"source":"soil_cec","kind":"S"},{"source":"soil_fragments","kind":"S"},{"source":"soil_stock","kind":"S"}]
+        include: [{"source":"era5_land","kind":"C"},{"source":"era5_daily","kind":"C"},{"source":"chirps","kind":"C"},{"source":"gpm","kind":"C"},{"source":"s2_l1","kind":"C"},{"source":"s2_l2","kind":"C"},{"source":"s2_cloud","kind":"C"},{"source":"s1","kind":"C"},{"source":"landsat8","kind":"C"},{"source":"landsat9","kind":"C"},{"source":"dynamic_world","kind":"C"},{"source":"modis_lst","kind":"C"},{"source":"modis_veg","kind":"C"},{"source":"modis_lai","kind":"C"},{"source":"modis_gpp","kind":"C"},{"source":"modis_et","kind":"C"},{"source":"modis_fire","kind":"C"},{"source":"smap","kind":"C"},{"source":"s5_co","kind":"C"},{"source":"s5_no2","kind":"C"},{"source":"s5_so2","kind":"C"},{"source":"s5_ch4","kind":"C"},{"source":"s5_o3","kind":"C"},{"source":"s5_hcho","kind":"C"},{"source":"s5_aerosol","kind":"C"},{"source":"s5_aerosol_height","kind":"C"},{"source":"s5_cloud","kind":"C"},{"source":"dem_copernicus","kind":"L"},{"source":"dem_srtm","kind":"S"},{"source":"dem_nasa","kind":"S"},{"source":"dem_alos","kind":"L"},{"source":"hydro","kind":"S"},{"source":"surface_water","kind":"S"},{"source":"forest","kind":"S"},{"source":"worldcover","kind":"L"},{"source":"population","kind":"L"},{"source":"lights","kind":"C"},{"source":"sea_temp","kind":"C"},{"source":"soil_carbon","kind":"S"},{"source":"soil_density","kind":"S"},{"source":"soil_sand","kind":"S"},{"source":"soil_silt","kind":"S"},{"source":"soil_clay","kind":"S"},{"source":"soil_ph","kind":"S"},{"source":"soil_nitrogen","kind":"S"},{"source":"soil_cec","kind":"S"},{"source":"soil_fragments","kind":"S"},{"source":"soil_stock","kind":"S"}]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [GEDI_L2A_V2, GEDI_L2B_V2, GEDI_L4A_V3, ATL08_V7]
+        product: [ATL08_V7]
     steps:
       - uses: actions/checkout@v4
         with:
