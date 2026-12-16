@@ -3,7 +3,7 @@ The SQL remains authoritative; map projection does not replace original observat
 """
 import argparse,json,math,sqlite3
 from pathlib import Path
-PRODUCTS=("GEDI_L2A_V2","GEDI_L2B_V2","GEDI_L4A_V3","ATL08_V7")
+PRODUCTS=("ATL08_V7",)
 IDS=("PA-PNM-01","PA-ANCON-01","PA-BIOMUSEO-01")
 def read(path,product):
     db=sqlite3.connect(Path(path).resolve().as_uri()+"?mode=ro",uri=True)
