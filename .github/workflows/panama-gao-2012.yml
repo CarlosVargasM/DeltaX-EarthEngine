@@ -1,0 +1,27 @@
+name: Panama GAO 2012 numeric recovery Ancon and Biomuseo
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/panama-gao-2012.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests numpy rasterio pyproj shapely
+      - run: python -u pilots/recover_gao_panama.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Panama-GAO-2012-Ancon-Biomuseo
+          path: Panama/GAO-2012
+          if-no-files-found: error
+          retention-days: 90
