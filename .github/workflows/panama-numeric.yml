@@ -26,6 +26,10 @@ on:
         description: "Recover original GEDI and ATL08 observations"
         type: boolean
         default: true
+      publish_public_projection:
+        description: "Explicitly authorize publishing only the public parks map projection, not SQL"
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -131,3 +135,43 @@ jobs:
           path: panama-native-${{ matrix.product }}.sqlite
           retention-days: 90
           if-no-files-found: warn
+
+  lidar-projection:
+    needs: lidar-originals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: panama-native-*
+          merge-multiple: true
+          path: native
+      - run: python pilots/export_panama_lidar.py --root native --out lidar-panama.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panama-lidar-map-projection
+          path: lidar-panama.json
+  publish-lidar-projection:
+    if: ${{ inputs.publish_public_projection }}
+    needs: lidar-projection
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: shared-satellite-archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: panama-lidar-map-projection
+          path: recovered-projection
+      - run: |
+          mkdir -p data
+          cp recovered-projection/lidar-panama.json data/lidar-panama.json
+          git add data/lidar-panama.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish authorized Panama native LiDAR map projection [skip ci]"
+          git push origin HEAD:shared-satellite-archive
