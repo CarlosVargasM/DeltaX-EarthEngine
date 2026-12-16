@@ -180,3 +180,31 @@ def observations(territory:str,source:str,band:str|None=None):
                 yield json.dumps({**dict(row),"archive_source":"DeltaX-EarthEngine"},allow_nan=False)+"\n"
         finally:db.close()
     return StreamingResponse(lines(),media_type="application/x-ndjson")
+
+@app.get("/api/satellite/lidar")
+def lidar_observations(territory:str,product:str):
+    """Stream original numerical HDF5 records already stored centrally; no network acquisition."""
+    from fastapi.responses import StreamingResponse
+    products={"GEDI_L2A_V2","GEDI_L2B_V2","GEDI_L4A_V3","ATL08_V7"}
+    if product not in products:raise HTTPException(400,"Unsupported native LiDAR product")
+    root=os.environ.get("DELTAX_EE_LIDAR_SQL_DIR")
+    path=Path(root)/("panama-native-"+product+".sqlite") if root else None
+    if path is None or not path.is_file():raise HTTPException(503,"Native LiDAR SQL archive not mounted")
+    db=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,check_same_thread=False)
+    db.row_factory=sqlite3.Row
+    try:
+        if not db.execute("SELECT 1 FROM scope WHERE id=?",(territory,)).fetchone():raise HTTPException(404,"Territory not in native archive")
+        cursor=db.execute("""SELECT s.*,g.start AS granule_start,g.end AS granule_end,f.sha256 AS source_sha256
+        FROM sample s JOIN granule g ON s.product=g.product AND s.granule=g.id
+        JOIN source_file f ON f.product=s.product AND f.granule=s.granule AND f.file=s.file
+        WHERE s.product=? AND s.territory=? AND g.status='processed'
+        ORDER BY g.start,s.granule,s.beam,s.native_index,s.subindex""",(product,territory))
+    except Exception:
+        db.close();raise
+    def lines():
+        try:
+            for row in cursor:
+                d=dict(row);d["payload"]=json.loads(d["payload"]);d["archive_source"]="DeltaX-EarthEngine";d["original_source"]="NASA Earthdata"
+                yield json.dumps(d,allow_nan=False)+"\n"
+        finally:db.close()
+    return StreamingResponse(lines(),media_type="application/x-ndjson")
