@@ -11,10 +11,8 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         source: [soil_carbon, soil_density, soil_sand, soil_silt, soil_clay, soil_ph, soil_nitrogen, soil_cec, soil_fragments, soil_stock, s2_l1, s2_l2, era5_land, gpm, s2_cloud, s1, landsat8, landsat9, dynamic_world, gedi_biomass, gedi_height, gedi_canopy, modis_lst, modis_veg, modis_lai, modis_gpp, modis_et, modis_fire, smap, s5_co, s5_no2, s5_so2, s5_ch4, s5_o3, s5_hcho, s5_aerosol, s5_aerosol_height, s5_cloud, lights, sea_temp, chirps, era5_daily]
     steps:

@@ -10,10 +10,8 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         include:
           - cooperative: SV-03

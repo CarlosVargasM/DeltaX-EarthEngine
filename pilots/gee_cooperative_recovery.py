@@ -76,7 +76,6 @@ def month_report(cooperative, month):
     ee.Initialize(credentials=credentials, project=os.environ["GEE_PROJECT_ID"])
     db, _, parameters, config = setup()
     threshold = float(parameters["min_coverage"])
-    limit = int(parameters["catalogue_limit"])
     start = datetime.strptime(month, "%Y-%m").date()
     next_month = start.replace(year=start.year + (start.month == 12), month=start.month % 12 + 1)
     end = min(next_month, datetime.now(timezone.utc).date() + timedelta(days=1))
@@ -89,8 +88,6 @@ def month_report(cooperative, month):
         catalogue = ee.ImageCollection(COLLECTION).filterBounds(region).filterDate(
             start.isoformat(), end.isoformat()).sort("system:time_start", False)
         count = catalogue.size().getInfo()
-        if count >= limit:
-            raise ValueError("Earth Engine catalogue exceeds the MRV limit")
         items = catalogue.toList(count) if count else None
         errors = 0
         for i in range(count):
