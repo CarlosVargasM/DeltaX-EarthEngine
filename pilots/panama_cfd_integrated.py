@@ -203,7 +203,8 @@ def run_refinement(root,tid,out):
         (dest/'source_provenance.json').write_text(json.dumps(meta,indent=2,allow_nan=False))
         np.savez_compressed(dest/'archived_layers.npz',inside=inside,**layers)
         print('TERRITORY_INPUT',tid,'dx',cfg['dx'],'dz',dz,'shape',meta['grid_shape'],flush=True)
-        result=execute(cfg,30.,dest/'runs',dest/'registry.sqlite',frames=5)
+        result=execute(cfg,30.,dest/'runs',dest/'registry.sqlite',frames=None)
+        assert len(list((dest/'runs'/result['run_id']).glob('frame_*.npz')))==result['diagnostics']['steps']+1
         print('CFD_DIAGNOSTICS',json.dumps(result['diagnostics']),flush=True)
         if not result['diagnostics']['numerical_acceptance']:raise RuntimeError('numerical rejection at dz='+str(dz))
         last=sorted((dest/'runs'/result['run_id']).glob('frame_*.npz'))[-1]
