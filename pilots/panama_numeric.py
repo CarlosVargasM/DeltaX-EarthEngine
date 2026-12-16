@@ -179,4 +179,4 @@ def run(args):
     db.close()
     if failed:raise SystemExit(1)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01"); newest valid science cells per territory");p.add_argument("--source",choices=[s[0] for s in SOURCES]);p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
+    p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01");p.add_argument("--source",choices=[s[0] for s in SOURCES]);p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
