@@ -1,0 +1,22 @@
+{
+  "project": "DeltaX-Meteorology",
+  "country": "PA",
+  "start": "2026-10-01T00:00:00-05:00",
+  "end_exclusive": "2026-10-06T00:00:00-05:00",
+  "sites": [
+    "PA-ANCON-01",
+    "PA-PNM-01",
+    "PA-BIOMUSEO-01"
+  ],
+  "sources": [
+    "NOAA Enterprise Rain Rate",
+    "GOES GLM",
+    "METAR"
+  ],
+  "preserve_native_resolution": true,
+  "reuse_archives_first": true,
+  "scope": "historical meteorology only",
+  "status": "requested_not_executed",
+  "missing_data": "null",
+  "preserve_existing_replay": true
+}
