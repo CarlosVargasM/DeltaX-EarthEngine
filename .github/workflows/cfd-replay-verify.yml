@@ -4,6 +4,9 @@ on:
     workflows: ["Panama CFD integrated three territories"]
     types: [completed]
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/cfd-replay-verify.yml'
 permissions:
   contents: read
   actions: read
