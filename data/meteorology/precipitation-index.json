@@ -1,0 +1,1 @@
+{"source":"NOAA Enterprise Rain Rate GLB-5","country":"PA","frames":[{"time":"2026-12-17T19:50:00Z","path":"frames/2026/12/17/195000.json","source_sha256":"374876709eb291d25bbb255546eced557b047bc3f4ee26da08548395bc82f946","statistics":{"valid":100000,"missing":0,"rainy":0,"max_mm_h":0.0,"quality_counts":{"0":100000}}}]}
