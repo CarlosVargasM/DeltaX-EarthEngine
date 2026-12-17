@@ -1,0 +1,44 @@
+name: Panama historical storm demonstration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/panama-historical-storm-demo.yml
+      - scripts/panama_historical_storm_demo.py
+permissions:
+  contents: write
+jobs:
+  historical:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [rain, lightning]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: shared-satellite-archive
+          path: archive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy netCDF4
+      - name: Recover authorized meteorology only
+        run: python scripts/panama_historical_storm_demo.py --archive archive --date 2026-09-27 --kind ${{ matrix.kind }}
+      - name: Publish archived observations
+        if: always()
+        working-directory: archive
+        run: |
+          git config user.name "DeltaX Meteorology"
+          git config user.email "actions@users.noreply.github.com"
+          if [ ! -d data/meteorology/events/2026-09-27 ]; then exit 0; fi
+          git add data/meteorology/events/2026-09-27
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Archive Panama historical storm 2026-09-27 ${{ matrix.kind }}"
+          for n in 1 2 3 4 5; do
+            if git push origin HEAD:shared-satellite-archive; then exit 0; fi
+            git pull --rebase origin shared-satellite-archive
+          done
+          exit 1
