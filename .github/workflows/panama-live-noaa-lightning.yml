@@ -1,0 +1,46 @@
+name: Panama live NOAA lightning
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/panama-live-noaa-lightning.yml
+      - scripts/panama_live_glm.py
+  schedule:
+    - cron: '6,16,26,36,46,56 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: panama-live-noaa-lightning
+  cancel-in-progress: false
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: shared-satellite-archive
+          path: archive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy netCDF4
+      - name: Retrieve authorized weather observations
+        run: python scripts/panama_live_glm.py --archive archive
+      - name: Publish only authorized weather archive paths
+        if: always()
+        working-directory: archive
+        run: |
+          set -e
+          git config user.name "DeltaX Meteorology"
+          git config user.email "actions@users.noreply.github.com"
+          for p in data/meteorology/live-glm; do if [ -e "$p" ]; then git add "$p"; fi; done
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish live NOAA lightning for Panama"
+          for n in $(seq 1 16); do
+            if git push origin HEAD:shared-satellite-archive; then exit 0; fi
+            git pull --rebase origin shared-satellite-archive
+            sleep $((RANDOM % 5 + 1))
+          done
+          exit 1

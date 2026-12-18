@@ -1,7 +1,7 @@
 """Authorized live NOAA Enterprise Rain Rate ingestion for Panama only.
 Native packed RRQPE and DQF are kept for every selected grid cell; no resampling.
 """
-import argparse, hashlib, json, math, re, tempfile, urllib.request, urllib.parse
+import argparse, concurrent.futures as cf, hashlib, json, math, re, tempfile, urllib.request, urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -81,31 +81,67 @@ def unpack_frame(item):
                   "statistics":{"valid":int(valid.sum()),"missing":int(valid.size-valid.sum()),"rainy":int((good>0).sum()),"max_mm_h":float(good.max()),"quality_counts":{str(int(k)):int(v) for k,v in zip(*np.unique(quality,return_counts=True))}}}
             print(json.dumps({k:meta[k] for k in ("time","time_end","source_key","published_at","source_sha256","statistics")}),flush=True)
             return meta
+def run(archive, now=None):
+    root=archive/"data/meteorology";live=root/"precipitation.json";index=root/"precipitation-index.json"
+    prior=read_json(index,{"frames":[]})
+    old={x["time"]:x for x in prior["frames"]}; prior_status=prior.get("source_check",{})
+    now=now or datetime.now(timezone.utc)
+    def dt(s):return datetime.fromisoformat(s.replace("Z","+00:00"))
+    def floor(t):return t.replace(minute=0,second=0,microsecond=0)
+    # Keep the authorized activation boundary; retries cannot silently extend it backwards.
+    activation=prior.get("activation") or (min(old) if old else None)
+    start=floor(dt(max(old))) if old else floor(now-timedelta(hours=1))
+    hours=set();hour=start
+    while hour<=now:
+        hours.add(hour);hour+=timedelta(hours=1)
+    for v in prior_status.get("failed_hours",[]):
+        try:hours.add(floor(dt(v["hour"])))
+        except (ValueError,KeyError):pass
+    for v in prior_status.get("failed_scans",[]):
+        try:hours.add(floor(dt(v["time"])))
+        except (ValueError,KeyError):pass
+    listings={};failed_hours=[]
+    for hour in sorted(hours):
+        try:listings.update(list_hour(hour))
+        except Exception as e:failed_hours.append({"hour":ISO(hour),"error":str(e)})
+    eligible=[(k,v) for k,v in sorted(listings.items()) if not activation or k>=activation]
+    if activation is None and eligible:
+        # On initial activation, only latest available observation, not unrelated history.
+        activation=eligible[-1][0];eligible=eligible[-1:]
+    pending={v["time"]:v for v in prior_status.get("failed_scans",[]) if v["time"] not in old}
+    new=[(k,v) for k,v in eligible if k not in old]
+    decoded=0
+    # Independent native scans: one unreadable file cannot hold every other observation.
+    with cf.ProcessPoolExecutor(max_workers=4) as pool:
+        tasks={pool.submit(unpack_frame,item):(k,item) for k,item in reversed(new)}
+        for task in cf.as_completed(tasks):
+            k,item=tasks[task]
+            try:
+                frame=task.result()
+                rel="frames/"+item["start"].strftime("%Y/%m/%d/%H%M%S")+".json"
+                save(root/rel,frame)
+                old[frame["time"]]={"time":frame["time"],"path":rel,"source_sha256":frame["source_sha256"],"statistics":frame["statistics"]}
+                pending.pop(k,None);decoded+=1
+            except Exception as exc:pending[k]={"time":k,"key":item["key"],"error":str(exc)}
+    all_frames=sorted(old.values(),key=lambda f:f["time"])
+    latest_listed=eligible[-1][1] if eligible else None
+    archived=all_frames[-1]["time"] if all_frames else None
+    status={"checked_at":ISO(datetime.now(timezone.utc)),"checked_hours":len(hours),"failed_hours":failed_hours,"failed_scans":list(pending.values()),
+            "latest_listed":ISO(latest_listed["start"]) if latest_listed else None,
+            "latest_listed_end":ISO(latest_listed["end"]) if latest_listed else None,
+            "latest_listed_published_at":latest_listed["last_modified"] if latest_listed else None,
+            "latest_archived":archived,"new_frames":decoded,"listed_scans":len(eligible)}
+    save(index,{"source":"NOAA Enterprise Rain Rate GLB-5","country":"PA","activation":activation,"frames":all_frames,"source_check":status})
+    if all_frames:
+        newest=dt(archived)
+        recent=[v for v in all_frames if dt(v["time"])>=newest-timedelta(hours=2)]
+        save(live,{"source":"NOAA Enterprise Rain Rate GLB-5","country":"PA","archive_index":"precipitation-index.json","frames":[read_json(root/v["path"],None) for v in recent]})
+    print(json.dumps({"new_frames":decoded,"archive_frames":len(all_frames),"latest":archived,"source_check":status}),flush=True)
+    # Explicit failure only when source could not be checked at all or no observations exist.
+    # Publish the status and any successful frames even on failure.
+    if not all_frames or (not listings and failed_hours):raise RuntimeError("NOAA unavailable; last archived observations retained")
+    return status
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--archive",required=True,type=Path);args=ap.parse_args()
-    root=args.archive/"data/meteorology";live=root/"precipitation.json";index=root/"precipitation-index.json"
-    prior=read_json(index,{"frames":[]})
-    old={x["time"]:x for x in prior["frames"]}
-    now=datetime.now(timezone.utc)
-    # First run takes only newest available scan; future runs fetch only new scans since activation.
-    start = datetime.fromisoformat(max(old).replace("Z","+00:00")) if old else now-timedelta(hours=1)
-    listings={}; hour=start.replace(minute=0,second=0,microsecond=0)
-    while hour<=now:
-        listings.update(list_hour(hour));hour+=timedelta(hours=1)
-    if not listings: raise RuntimeError("No current NOAA GLB-5 files listed")
-    new=[v for k,v in sorted(listings.items()) if k not in old and (not old or k>max(old))]
-    if not old:new=new[-1:]
-    for item in new:
-        frame=unpack_frame(item)
-        rel="frames/"+item["start"].strftime("%Y/%m/%d/%H%M%S")+".json"
-        save(root/rel,frame)
-        old[frame["time"]]={"time":frame["time"],"path":rel,"source_sha256":frame["source_sha256"],"statistics":frame["statistics"]}
-    all_frames=sorted(old.values(),key=lambda f:f["time"])
-    if not all_frames: raise RuntimeError("No decoded frames")
-    # Operational animation payload is the most recent two hours; every native scan remains indexed and retained.
-    newest=datetime.fromisoformat(all_frames[-1]["time"].replace("Z","+00:00"))
-    recent=[i for i in all_frames if datetime.fromisoformat(i["time"].replace("Z","+00:00"))>=newest-timedelta(hours=2)]
-    save(index,{"source":"NOAA Enterprise Rain Rate GLB-5","country":"PA","frames":all_frames})
-    save(live,{"source":"NOAA Enterprise Rain Rate GLB-5","country":"PA","archive_index":"precipitation-index.json","frames":[read_json(root/i["path"],None) for i in recent]})
-    print(json.dumps({"new_frames":len(new),"archive_frames":len(all_frames),"live_frames":len(recent),"latest":all_frames[-1]["time"]}),flush=True)
+    run(args.archive)
 if __name__=="__main__":main()
