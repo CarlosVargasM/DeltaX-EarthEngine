@@ -35,11 +35,19 @@ jobs:
           gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
           gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
           python - <<'PY'
-          import json
+          import json,re
+          import numpy as np
           from pathlib import Path
           p=next(Path('archived').rglob('manifest.json'))
           m=json.loads(p.read_text())
-          assert len(list(p.parent.glob('frame_*.npz')))==m['diagnostics']['steps']+1
+          frames=list(p.parent.glob('frame_*.npz'))
+          indexed=sorted((int(re.fullmatch(r'frame_(\d+)\.npz',f.name).group(1)),f) for f in frames)
+          assert [i for i,f in indexed]==list(range(m['diagnostics']['steps']+1)), 'Missing or duplicate CFD indices'
+          times=[]
+          for i,f in indexed:
+              with np.load(f,allow_pickle=False) as a: times.append(float(a['time_s']))
+          assert np.isfinite(times).all() and np.all(np.diff(times)>0), 'Invalid CFD time sequence'
+          print('CFD_CONTINUITY_OK',len(times),times[0],times[-1],flush=True)
           PY
           ROOT=$(find archived -name source_provenance.json -printf '%h\n' | head -n 1)
           test -n "$ROOT"
@@ -53,6 +61,10 @@ jobs:
           (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();await p.goto(require('url').pathToFileURL(require('path').resolve('replay.html')).href);await p.waitForFunction(()=>window.cfdState);await p.selectOption('#speed','30');await p.waitForFunction(()=>cfdState().visitedFrames===cfdState().totalFrames,null,{timeout:0});console.log('ALL_FRAMES_RENDERED',await p.evaluate(()=>cfdState()));}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: verified-replay-${{ matrix.territory }}
-          path: replay.html
+          name: replay-output-${{ matrix.territory }}
+          path: |
+            replay.html
+            replay.relief.json
+          if-no-files-found: warn
