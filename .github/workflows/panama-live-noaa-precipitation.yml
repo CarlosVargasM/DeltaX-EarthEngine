@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/panama-live-noaa-precipitation.yml
       - scripts/panama_live_noaa_precipitation.py
+      - scripts/panama_live_glm.py
   schedule:
     - cron: '*/10 * * * *'
 permissions:
@@ -28,6 +29,9 @@ jobs:
       - run: python -m pip install numpy netCDF4
       - name: Retrieve authorized live NOAA rainfall scans and preserve native crop
         run: python scripts/panama_live_noaa_precipitation.py --archive archive
+      - name: Retrieve live GLM flash observations for the same Panama extent
+        continue-on-error: true
+        run: python scripts/panama_live_glm.py --archive archive
       - name: Publish only meteorology data to shared archive
         working-directory: archive
         run: |
