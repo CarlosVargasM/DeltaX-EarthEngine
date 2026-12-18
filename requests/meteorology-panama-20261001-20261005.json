@@ -16,7 +16,14 @@
   "preserve_native_resolution": true,
   "reuse_archives_first": true,
   "scope": "historical meteorology only",
-  "status": "requested_not_executed",
+  "status": "workflow_registered",
   "missing_data": "null",
-  "preserve_existing_replay": true
+  "preserve_existing_replay": true,
+  "workflow": ".github/workflows/panama-meteorology-october-2026.yml",
+  "output": "data/meteorology/events/YYYY-MM-DD/{index.json,lightning-index.json,metar-index.json}",
+  "station_ids": [
+    "MPMG",
+    "MPPA",
+    "MPTO"
+  ]
 }

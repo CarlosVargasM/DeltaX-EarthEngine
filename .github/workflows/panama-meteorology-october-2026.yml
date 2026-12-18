@@ -1,0 +1,55 @@
+name: Panama meteorology 1–5 October 2026
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/panama-meteorology-october-2026.yml
+      - scripts/panama_meteorology_october_2026.py
+permissions:
+  contents: write
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        date: ['2026-10-01','2026-10-02','2026-10-03','2026-10-04','2026-10-05']
+        kind: [rain, lightning, metar]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: shared-satellite-archive
+          path: archive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy netCDF4
+      - name: Recover authorized weather observations
+        run: python scripts/panama_meteorology_october_2026.py --archive archive --date "${{ matrix.date }}" --kind "${{ matrix.kind }}"
+      - name: Publish recovered observations, including partial coverage
+        if: always()
+        working-directory: archive
+        env:
+          DATE: ${{ matrix.date }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -e
+          git config user.name "DeltaX Meteorology"
+          git config user.email "actions@users.noreply.github.com"
+          root="data/meteorology/events/$DATE"
+          case "$KIND" in
+            rain) paths=("$root/rain" "$root/index.json");;
+            lightning) paths=("$root/lightning" "$root/lightning-index.json");;
+            metar) paths=("$root/metar-index.json");;
+          esac
+          for p in "${paths[@]}"; do if [ -e "$p" ]; then git add "$p"; fi; done
+          git diff --cached --quiet && exit 0
+          git commit -m "Archive Panama weather $DATE $KIND"
+          for n in $(seq 1 16); do
+            if git push origin HEAD:shared-satellite-archive; then exit 0; fi
+            git pull --rebase origin shared-satellite-archive
+            sleep $((RANDOM % 5 + 1))
+          done
+          exit 1
