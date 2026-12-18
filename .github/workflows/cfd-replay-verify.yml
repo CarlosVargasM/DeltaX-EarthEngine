@@ -47,6 +47,7 @@ jobs:
           for i,f in indexed:
               with np.load(f,allow_pickle=False) as a: times.append(float(a['time_s']))
           assert np.isfinite(times).all() and np.all(np.diff(times)>0), 'Invalid CFD time sequence'
+          Path('expected-frames.txt').write_text(str(len(times)))
           print('CFD_CONTINUITY_OK',len(times),times[0],times[-1],flush=True)
           PY
           ROOT=$(find archived -name source_provenance.json -printf '%h\n' | head -n 1)
@@ -58,7 +59,8 @@ jobs:
           node pilots/test_cfd_dynamic.cjs replay.html
           node - <<'JS'
           const {chromium}=require('playwright');
-          (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();await p.goto(require('url').pathToFileURL(require('path').resolve('replay.html')).href);await p.waitForFunction(()=>window.cfdState);await p.selectOption('#speed','30');await p.waitForFunction(()=>cfdState().visitedFrames===cfdState().totalFrames,null,{timeout:0});console.log('ALL_FRAMES_RENDERED',await p.evaluate(()=>cfdState()));}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          const expected=Number(require('fs').readFileSync('expected-frames.txt','utf8'));
+          (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();await p.goto(require('url').pathToFileURL(require('path').resolve('replay.html')).href);await p.waitForFunction(()=>window.cfdState);const actual=await p.evaluate(()=>cfdState().totalFrames);if(actual!==expected)throw Error(`CFD frame mismatch: archived=${expected}, viewer=${actual}`);await p.selectOption('#speed','30');await p.waitForFunction(()=>cfdState().visitedFrames===cfdState().totalFrames,null,{timeout:0});console.log('ALL_FRAMES_RENDERED',await p.evaluate(()=>cfdState()));}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - uses: actions/upload-artifact@v4
         if: always()
@@ -67,4 +69,5 @@ jobs:
           path: |
             replay.html
             replay.relief.json
+            expected-frames.txt
           if-no-files-found: warn
