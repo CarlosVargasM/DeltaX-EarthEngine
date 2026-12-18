@@ -1,0 +1,120 @@
+name: Descarga satelital 01-18 diciembre 2026 - 28 territorios
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/territorial-download-20261201-18.yml']
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+concurrency:
+  group: territorial-download-20261201-18
+  cancel-in-progress: false
+jobs:
+  gee:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [SV, PA]
+        source: ["era5_land","era5_daily","chirps","gpm","s2_l1","s2_l2","s2_cloud","s1","landsat8","landsat9","dynamic_world","modis_lst","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","smap","s5_co","s5_no2","s5_so2","s5_ch4","s5_o3","s5_hcho","s5_aerosol","s5_aerosol_height","s5_cloud","lights","sea_temp"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
+      - name: Restore existing numeric SQL without altering archived originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNTRY: ${{ matrix.country }}
+          SOURCE: ${{ matrix.source }}
+        run: |
+          mkdir -p data prior
+          NAME="territorial-dec01-18-$COUNTRY-$SOURCE"
+          RUN=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.workflow_run.id,.created_at] | @tsv' | sort -k2,2r | awk -v current="$GITHUB_RUN_ID" '$1!=current {print $1; exit}')
+          if [ -n "$RUN" ]; then
+            gh run download "$RUN" --name "$NAME" --dir prior
+            cp "prior/$COUNTRY-$SOURCE.sqlite" "data/$COUNTRY-$SOURCE.sqlite"
+          elif [ "$COUNTRY" = PA ]; then
+            gh run download 49806318114 --name "pa15-gee-$SOURCE" --dir prior
+            cp "prior/panama-$SOURCE.sqlite" "data/$COUNTRY-$SOURCE.sqlite"
+          fi
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Download original observations from 1 to 18 December inclusive
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+          COUNTRY: ${{ matrix.country }}
+          SOURCE: ${{ matrix.source }}
+        run: |
+          python -u pilots/territorial_date_download.py --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: territorial-dec01-18-${{ matrix.country }}-${{ matrix.source }}
+          path: data/*.sqlite
+          if-no-files-found: warn
+          retention-days: 90
+  lidar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [SV, PA]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 earthaccess h5py numpy shapely rasterio requests pyproj affine
+      - name: Discover native ATL08 V7 and acquire available original observations
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+          EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+          EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+          COUNTRY: ${{ matrix.country }}
+          PYTHONPATH: pilots
+        run: |
+          mkdir -p data
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from types import SimpleNamespace
+          from shapely.geometry import mapping
+          import panama_lidar_native as lidar
+          from territorial_date_download import territories
+          country=os.environ["COUNTRY"]
+          geoms=territories(country,"mrv/engine")
+          lidar.IDS=set(geoms)
+          scope=Path("data/scope.geojson")
+          scope.write_text(json.dumps({"type":"FeatureCollection","features":[{"type":"Feature","geometry":mapping(g),"properties":{"territory_id_proposed":k}} for k,g in sorted(geoms.items())]}))
+          lidar.run(SimpleNamespace(start="2026-12-01",end="2026-12-18",product="ATL08_V7",scope=str(scope),output=f"data/{country}-ATL08_V7.sqlite",mrv_engine="mrv/engine",clip_window=True,originals="lidar-originals"))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: territorial-dec01-18-${{ matrix.country }}-ATL08_V7
+          path: data/*.sqlite
+          retention-days: 90
+          if-no-files-found: warn
