@@ -24,7 +24,25 @@ def export(root,out):
     for name,sha,size in assets:
         p=run/name
         assert p.stat().st_size==size and hashlib.sha256(p.read_bytes()).hexdigest()==sha
-    files=sorted(run.glob('frame_*.npz'));assert len(files)>=2
+    # The registry may point to an earlier accepted run within a refinement archive.
+    # Select the unique complete manifest matching the archived verification target.
+    candidates=[]
+    for manifest in root.rglob('manifest.json'):
+        m=json.loads(manifest.read_text())
+        frames=sorted(manifest.parent.glob('frame_*.npz'),key=lambda p:int(p.stem.split('_')[-1]))
+        if len(frames)>=2 and [int(p.stem.split('_')[-1]) for p in frames]==list(range(m.get('diagnostics',{}).get('steps',-1)+1)):
+            candidates.append((manifest.parent,frames))
+    expected_file=Path('expected-frames.txt')
+    if expected_file.exists():
+        expected=int(expected_file.read_text())
+        candidates=[(p,f) for p,f in candidates if len(f)==expected]
+        assert len(candidates)==1, 'Ambiguous or missing complete archived run'
+        selected,files=candidates[0]
+        assert selected==run, f'Complete archive {selected} differs from verified SQL run {run}; refusing to mix numerical runs'
+    else:
+        files=sorted(run.glob('frame_*.npz'),key=lambda p:int(p.stem.split('_')[-1]))
+    assert len(files)>=2
+    print('CFD_EXPORT_SOURCE',run,len(files),flush=True)
     with np.load(files[0]) as f:
         nz,ny,nx=f['air_mask'].shape
         data=dict(nx=nx,ny=ny,nz=nz,dx=float(f['dx_m']),dz=float(f['dz_m']),bed=pack(f['bed_m']),mask=pack(f['air_mask']),frames=[])
