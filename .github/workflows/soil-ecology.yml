@@ -7,11 +7,9 @@ on:
         type: choice
         options: [pilot, all]
         default: pilot
-  push:
-    branches: [main]
-    paths: ['engine/soil_ecology.py','pilots/soil_ecology_download.py','.github/workflows/soil-ecology.yml']
 permissions:
   contents: read
+  actions: read
   id-token: write
 concurrency:
   group: soil-ecology-acquisition
@@ -34,6 +32,20 @@ jobs:
           python-version: '3.12'
       - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
       - run: python -m unittest discover -s tests -p test_soil_ecology.py
+      - name: Restore latest partial or complete native snapshot without overwriting originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p soil-output
+          RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/soil-ecology.yml/runs?branch=main&status=completed&per_page=30" --jq '.workflow_runs[].id' || true)
+          for RUN in $RUNS; do
+            mkdir -p prior-soil
+            if gh run download "$RUN" --name soil-ecology-native --dir prior-soil && gh run download "$RUN" --name soil-ecology-site --dir prior-soil; then
+              cp prior-soil/soil-native.sqlite prior-soil/soil-ecology.json soil-output/
+              break
+            fi
+            rm -rf prior-soil
+          done
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
