@@ -49,16 +49,26 @@ if(typeof document!=='undefined'){
   document.head.append(style);
   let permissionState='',cameraState='';
   function orient(e){
-    const h=Number.isFinite(e.webkitCompassHeading)?e.webkitCompassHeading:e.absolute===true&&Number.isFinite(e.alpha)?(360-e.alpha)%360:null;
-    if(h!==null)heading=h;
+    // The absolute event itself identifies an absolute compass sample; some
+    // user agents do not populate the redundant "absolute" flag.
+    const h=Number.isFinite(e.webkitCompassHeading)?e.webkitCompassHeading:(e.type==='deviceorientationabsolute'||e.absolute===true)&&Number.isFinite(e.alpha)?(360-e.alpha)%360:null;
+    if(h===null||!active)return;
+    heading=(h%360+360)%360;
+    const headingLine=$ar('cfd-ar-heading');
+    if(headingLine)headingLine.lastChild.textContent=fmt(heading,1)+'°';
+    overlay.dataset.heading=String(heading);
+    // The periodic field renderer updates the directional markers without
+    // re-scanning the CFD grid for every high-frequency sensor event.
   }
   async function enableOrientation(){
-    if(typeof DeviceOrientationEvent==='undefined'){permissionState=tr('Brújula no disponible','Compass unavailable');return}
+    const orientation=window.DeviceOrientationEvent;
+    const request=generation;
     try{
-      if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('denied');
-      if(!active)return;
+      if(typeof orientation?.requestPermission==='function'&&await orientation.requestPermission()!=='granted')throw Error('denied');
+      if(!active||generation!==request)return;
       window.addEventListener('deviceorientationabsolute',orient);window.addEventListener('deviceorientation',orient);
-    }catch(e){permissionState=tr('Permiso de brújula no disponible','Compass permission unavailable')}
+      overlay.dataset.orientationListener='installed';
+    }catch(e){permissionState=tr('Permiso de brújula no disponible','Compass permission unavailable');overlay.dataset.orientationListener='denied'}
   }
   function line(label,value){
     const div=document.createElement('div');const b=document.createElement('b');b.textContent=label+' · ';div.append(b,document.createTextNode(value));return div
@@ -90,7 +100,7 @@ if(typeof document!=='undefined'){
     if(!snap||!snap.data.geo){info.append(line(tr('CFD','CFD'),tr('Estado o coordenadas no disponibles','State or coordinates unavailable')));compass(null);return}
     info.append(line(snap.data.meta.name,tr('Tiempo simulado','Simulated time')+' '+fmt(snap.time,2)+' s'));
     if(cameraState)info.append(line(tr('Cámara','Camera'),cameraState));
-    info.append(line(tr('Rumbo','Heading'),heading===null?(permissionState||tr('Esperando orientación absoluta','Waiting for absolute heading')):fmt(heading,1)+'°'));
+    const headingLine=line(tr('Rumbo','Heading'),heading===null?(permissionState||tr('Esperando orientación absoluta','Waiting for absolute heading')):fmt(heading,1)+'°');headingLine.id='cfd-ar-heading';info.append(headingLine);
     if(!observer||!geo){info.append(line('GPS',tr('Esperando ubicación autorizada','Waiting for permitted location')));compass(null);return}
     const sample=cfdSampleDirectional(snap.data,snap.frame,geo);
     if(!sample){info.append(line(tr('Territorio','Territory'),tr('Sin celdas válidas','No valid cells')));compass(null);return}
@@ -101,8 +111,8 @@ if(typeof document!=='undefined'){
     compass(sample);
   }
   function stop(){
-    generation++;active=false;overlay.hidden=true;opening=false;
-    stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
+    generation++;active=false;overlay.hidden=true;opening=false;delete overlay.dataset.heading;delete overlay.dataset.orientationListener;
+    stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;delete overlay.dataset.cameraStatus;
     if(watch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watch);watch=null;
     window.removeEventListener('deviceorientationabsolute',orient);window.removeEventListener('deviceorientation',orient);
     if(timer!==null)clearInterval(timer);timer=null;observer=null;geo=null;heading=null;
@@ -122,8 +132,8 @@ if(typeof document!=='undefined'){
     try{
       const incoming=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
       if(!active||request!==generation){incoming.getTracks().forEach(t=>t.stop());return}
-      stream=incoming;video.srcObject=stream;await video.play();
-    }catch(e){if(request===generation)cameraState=tr('No disponible o permiso denegado; se conserva la guía','Unavailable or denied; directional guide remains')}
+      stream=incoming;video.srcObject=stream;overlay.dataset.cameraStatus='stream';await video.play();
+    }catch(e){if(request===generation){cameraState=tr('No disponible o permiso denegado; se conserva la guía','Unavailable or denied; directional guide remains');overlay.dataset.cameraStatus='unavailable';}}
     finally{if(request===generation){opening=false;render()}}
   };
   $ar('cfd-ar-close').onclick=stop;
