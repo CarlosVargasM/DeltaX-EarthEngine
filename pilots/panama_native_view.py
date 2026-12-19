@@ -6,10 +6,10 @@ from pyproj import Transformer
 from panama_native_terrain import reconstruct
 from panama_cfd_dynamic import export
 
-def build_view(archived,sources,out,stream=False):
+def build_view(archived,sources,out,stream=False,frame_source=None):
     meta=json.loads((archived/'source_provenance.json').read_text())
     mesh=reconstruct(sources,meta)
-    export(archived,out,stream=stream)
+    export(archived,out,stream=stream,frame_source=frame_source)
     html=out.read_text()
     marker='<script id="data" type="application/json">'
     start=html.index(marker)+len(marker);stop=html.index('</script>',start)
