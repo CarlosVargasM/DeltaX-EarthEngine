@@ -3,6 +3,9 @@ on:
   workflow_run:
     workflows: ["Recover missing Panama 10m CFD archives"]
     types: [completed]
+  push:
+    paths:
+      - '.github/workflows/cfd-replay-checkpoints.yml'
   workflow_dispatch:
     inputs:
       run_id:
@@ -18,7 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: [PA-ANCON-01, PA-PNM-01, PA-BIOMUSEO-01]
+        # Both already-available parks start on this code push; the outstanding
+        # park starts automatically when its numerical run completes.
+        site: ${{ fromJSON(github.event_name == 'push' && '["PA-ANCON-01","PA-BIOMUSEO-01"]' || github.event_name == 'workflow_run' && '["PA-PNM-01"]' || '["PA-ANCON-01","PA-PNM-01","PA-BIOMUSEO-01"]') }}
     concurrency:
       group: cfd-checkpoint-replay-${{ matrix.site }}-${{ github.run_id }}
       cancel-in-progress: false
