@@ -1,0 +1,70 @@
+name: Verify recovered CFD steps and georeferenced AR
+on:
+  workflow_run:
+    workflows: ["Recover missing Panama 10m CFD archives"]
+    types: [completed]
+  push:
+    paths:
+      - '.github/workflows/cfd-replay-checkpoints.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Recovery run ID
+        required: true
+        default: '50475061255'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [PA-ANCON-01, PA-PNM-01]
+    concurrency:
+      group: cfd-checkpoint-replay-${{ matrix.site }}
+      cancel-in-progress: false
+    env:
+      RUN: ${{ github.event.workflow_run.id || inputs.run_id || '50475061255' }}
+      SITE: ${{ matrix.site }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build georeferenced viewer from verified archived states
+        run: |
+          python -m pip install numpy scipy pyproj shapely
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
+          gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
+          python -u pilots/panama_cfd_checkpoint_replay.py --run "$RUN" --site "$SITE" --sources baseline --out replay.html
+      - name: Verify every CFD step in Chromium and camera compass integration
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          python -m http.server 8765 --bind 127.0.0.1 > replay-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill $SERVER 2>/dev/null || true' EXIT
+          until curl -fsS http://127.0.0.1:8765/replay.html > /dev/null; do sleep 1; done
+          node pilots/test_cfd_dynamic.cjs http://127.0.0.1:8765/replay.html
+          node pilots/test_cfd_ar.cjs http://127.0.0.1:8765/replay.html
+          node - <<'JS'
+          const {chromium}=require('playwright');
+          const expected=Number(require('fs').readFileSync('expected-frames.txt','utf8'));
+          (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();p.setDefaultTimeout(0);await p.goto('http://127.0.0.1:8765/replay.html');await p.waitForFunction(()=>window.cfdState&&(cfdState().ready||cfdState().error));if(await p.evaluate(()=>cfdState().error))throw Error(await p.evaluate(()=>cfdState().error));const actual=await p.evaluate(()=>cfdState().totalFrames);if(actual!==expected)throw Error("CFD frame mismatch "+expected+" vs "+actual);await p.selectOption('#speed','30');await p.waitForFunction(()=>cfdState().error||cfdState().visitedFrames===cfdState().totalFrames,null,{timeout:0});if(await p.evaluate(()=>cfdState().error))throw Error(await p.evaluate(()=>cfdState().error));console.log('ALL_FRAMES_RENDERED',await p.evaluate(()=>cfdState()));}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CFD-replay-AR-${{ matrix.site }}
+          path: |
+            replay.html
+            replay.relief.json
+            replay_frames/
+            archive-selection.json
+            expected-frames.txt
+            replay-http.log
+          if-no-files-found: warn
+          compression-level: 0
