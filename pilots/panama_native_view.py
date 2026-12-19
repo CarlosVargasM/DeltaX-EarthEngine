@@ -4,10 +4,10 @@ from pathlib import Path
 from panama_native_terrain import reconstruct
 from panama_cfd_dynamic import export
 
-def build_view(archived,sources,out):
+def build_view(archived,sources,out,stream=False):
     meta=json.loads((archived/'source_provenance.json').read_text())
     mesh=reconstruct(sources,meta)
-    export(archived,out)
+    export(archived,out,stream=stream)
     html=out.read_text()
     marker='<script id="data" type="application/json">'
     start=html.index(marker)+len(marker);stop=html.index('</script>',start)
@@ -29,7 +29,7 @@ def build_view(archived,sources,out):
     html=html.replace('let t=0,playing=true','let t=0,playing=true')
     html=html.replace('id="reset">Restablecer vista</button>','id="reset">Restablecer vista</button><button id="fullscreen">Pantalla completa</button>')
     html=html.replace('id="error"></small>','id="error"></small><small id="relief"></small><label><input id="contour" type="checkbox" checked> Curvas de nivel</label><label><input id="edge" type="checkbox" checked> Perímetro</label>')
-    html=html.replace('init();requestAnimationFrame(tick);','initNative();init();requestAnimationFrame(tick);')
+    html=html.replace('startReplay();','initNative();startReplay();')
     html=html.replace('first:wind[0]?', 'nativeVertices:D.native.vertices.length,nativeFaces:D.native.faces.length,relief:D.native.summary.relief_m,verticalScale:1,first:wind[0]?')
     html=html.replace('Campos CFD archivados. Reproducción cíclica de 30 s, interpolación temporal y advección de partículas; agua con amplificación visual de velocidad indicada, lluvia a 5 m/s del modelo. No es pronóstico ni realidad aumentada.', 'Relieve DEM nativo, escala vertical 1:1; clases WorldCover observadas, no fotografía ni árboles individuales. Campos CFD según la resolución indicada en la leyenda; DEM original conservado, sin atribuir precisión topográfica adicional. Velocidad del agua sin amplificación adicional; lluvia a 5 m/s como hipótesis del modelo.')
     html=html.replace('const waterFactor=D.maxWater>0?Math.max(1,Math.min(100000, .35/D.maxWater)):1;', 'const waterFactor=1;')
@@ -38,7 +38,7 @@ def build_view(archived,sources,out):
     print('NATIVE_VIEW_OK',out.stat().st_size,flush=True)
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--archived',type=Path,required=True);p.add_argument('--sources',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    build_view(a.archived,a.sources,a.out)
+    p=argparse.ArgumentParser();p.add_argument('--archived',type=Path,required=True);p.add_argument('--sources',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--stream',action='store_true');a=p.parse_args()
+    build_view(a.archived,a.sources,a.out,a.stream)
 
 if __name__=='__main__':main()
