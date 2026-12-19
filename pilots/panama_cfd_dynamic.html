@@ -23,8 +23,19 @@ async function loadFrame(i){
  const entry=D.frames[i],response=await fetch(entry.url);
  if(!response.ok)throw Error("CFD frame "+i+": HTTP "+response.status);
  const bytes=new Uint8Array(await response.arrayBuffer());
- const raw=bytes[0]===31&&bytes[1]===139?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text():new TextDecoder().decode(bytes);
- const f=JSON.parse(raw);
+ const binary=entry.format==="f64le-v1";
+ const decoded=bytes[0]===31&&bytes[1]===139?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer():bytes.buffer;
+ let f;
+ if(binary){
+   const lengths=[3*M,2*N,N,M,N,M],expected=1+lengths.reduce((a,b)=>a+b,0);
+   if(decoded.byteLength!==8*expected)throw Error("Invalid CFD binary frame "+i+" length");
+   const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+   let values;
+   if(littleEndian){values=new Float64Array(decoded)}
+   else{const view=new DataView(decoded);values=new Float64Array(expected);for(let j=0;j<expected;j++)values[j]=view.getFloat64(8*j,true)}
+   let offset=1;f={t:values[0]};
+   for(const [j,key] of ["wind","water","depth","rain","precip","temp"].entries()){f[key]=values.subarray(offset,offset+lengths[j]);offset+=lengths[j]}
+ }else{f=JSON.parse(new TextDecoder().decode(decoded))}
  if(f.t!==entry.t||f.wind.length!==3*M||f.rain.length!==M||f.temp.length!==M||f.water.length!==2*N||f.depth.length!==N||f.precip.length!==N)throw Error("Invalid CFD frame "+i);
  frameCache.set(i,f);
 }
