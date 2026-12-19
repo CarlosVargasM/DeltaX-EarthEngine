@@ -3,9 +3,6 @@ on:
   workflow_run:
     workflows: ["Recover missing Panama 10m CFD archives"]
     types: [completed]
-  push:
-    paths:
-      - '.github/workflows/cfd-replay-checkpoints.yml'
   workflow_dispatch:
     inputs:
       run_id:
@@ -21,9 +18,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: [PA-ANCON-01, PA-PNM-01]
+        site: [PA-ANCON-01, PA-PNM-01, PA-BIOMUSEO-01]
     concurrency:
-      group: cfd-checkpoint-replay-${{ matrix.site }}
+      group: cfd-checkpoint-replay-${{ matrix.site }}-${{ github.run_id }}
       cancel-in-progress: false
     env:
       RUN: ${{ github.event.workflow_run.id || inputs.run_id || '50475061255' }}
@@ -39,7 +36,49 @@ jobs:
           python -m pip install numpy scipy pyproj shapely
           gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
           gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
-          python -u pilots/panama_cfd_checkpoint_replay.py --run "$RUN" --site "$SITE" --sources baseline --out replay.html
+          if [ "$SITE" = PA-BIOMUSEO-01 ]; then
+            # The existing accepted BioMuseo archive predates the checkpoint recovery.
+            gh run download 49875964378 --name CFD-10m-refinement-PA-BIOMUSEO-01 --dir archived
+            python - <<'PY'
+          from pathlib import Path
+          import json,sqlite3
+          candidates=[]
+          for provenance in Path('archived').rglob('source_provenance.json'):
+              root=provenance.parent
+              m=json.loads(provenance.read_text())
+              if m['territory']!='PA-BIOMUSEO-01' or float(m['dx_m'])!=10:continue
+              with sqlite3.connect((root/'registry.sqlite').resolve().as_uri()+'?mode=ro',uri=True) as db:
+                  assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+                  rows=db.execute('SELECT run_id FROM cfd_runs WHERE numerical_acceptance=1').fetchall()
+              assert len(rows)==1
+              run=rows[0][0]
+              manifest=json.loads((root/'runs'/run/'manifest.json').read_text())
+              assert manifest['diagnostics']['numerical_acceptance']
+              count=manifest['diagnostics']['steps']+1
+              candidates.append((float(m['dz_m']),str(root),run,count))
+          assert candidates
+          candidates.sort()
+          assert len(candidates)==1 or candidates[0][0]!=candidates[1][0]
+          dz,root,run,count=candidates[0]
+          Path('expected-frames.txt').write_text(str(count))
+          Path('selected-root.txt').write_text(root)
+          Path('archive-selection.json').write_text(json.dumps({'territory':'PA-BIOMUSEO-01','archive_run':49875964378,'archive':'CFD-10m-refinement-PA-BIOMUSEO-01','model_run_id':run,'dx_m':10,'dz_m':dz,'expected_frames':count},indent=2))
+          PY
+            python -u pilots/panama_native_view.py --archived "$(cat selected-root.txt)" --sources baseline --out replay.html --stream
+          else
+            python -u pilots/panama_cfd_checkpoint_replay.py --run "$RUN" --site "$SITE" --sources baseline --out replay.html
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CFD-replay-AR-${{ matrix.site }}
+          path: |
+            replay.html
+            replay.relief.json
+            replay_frames/
+            archive-selection.json
+            expected-frames.txt
+          if-no-files-found: error
+          compression-level: 0
       - name: Verify every CFD step in Chromium and camera compass integration
         run: |
           npm install --no-save playwright
@@ -58,11 +97,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: CFD-replay-AR-${{ matrix.site }}
+          name: CFD-replay-browser-evidence-${{ matrix.site }}
           path: |
-            replay.html
-            replay.relief.json
-            replay_frames/
             archive-selection.json
             expected-frames.txt
             replay-http.log
