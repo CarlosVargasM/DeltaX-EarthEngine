@@ -2,13 +2,14 @@
 No solver execution, no new EarthEngine requests. Coordinates and vectors in SI."""
 import argparse, json, sqlite3, hashlib, gzip
 from pathlib import Path
+from itertools import chain
 import numpy as np
 
 def pack(a, digits=6):
     a=np.asarray(a,dtype=float)
     return np.round(np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.),digits).ravel().tolist()
 
-def export(root,out,stream=False):
+def export(root,out,stream=False,frame_source=None):
     meta=json.loads((root/'source_provenance.json').read_text())
     with sqlite3.connect((root/'registry.sqlite').resolve().as_uri()+'?mode=ro',uri=True) as c:
         assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
@@ -21,29 +22,45 @@ def export(root,out,stream=False):
         candidates=list(root.rglob('manifest.json'))
         assert len(candidates)==1
         run=candidates[0].parent
-    for name,sha,size in assets:
-        p=run/name
-        assert p.stat().st_size==size and hashlib.sha256(p.read_bytes()).hexdigest()==sha
-    # The registry may point to an earlier accepted run within a refinement archive.
-    # Select the unique complete manifest matching the archived verification target.
-    candidates=[]
-    for manifest in root.rglob('manifest.json'):
-        m=json.loads(manifest.read_text())
-        frames=sorted(manifest.parent.glob('frame_*.npz'),key=lambda p:int(p.stem.split('_')[-1]))
-        if len(frames)>=2 and [int(p.stem.split('_')[-1]) for p in frames]==list(range(m.get('diagnostics',{}).get('steps',-1)+1)):
-            candidates.append((manifest.parent,frames))
-    expected_file=Path('expected-frames.txt')
-    if expected_file.exists():
-        expected=int(expected_file.read_text())
-        candidates=[(p,f) for p,f in candidates if len(f)==expected]
-        assert len(candidates)==1, 'Ambiguous or missing complete archived run'
-        selected,files=candidates[0]
-        assert selected==run, f'Complete archive {selected} differs from verified SQL run {run}; refusing to mix numerical runs'
+    manifest=json.loads((run/'manifest.json').read_text())
+    expected=int(manifest['diagnostics']['steps'])+1
+    frame_names=sorted((name for name,_,_ in assets if name.startswith('frame_') and name.endswith('.npz')),key=lambda n:int(Path(n).stem.split('_')[-1]))
+    if frame_source is None:
+        for name,sha,size in assets:
+            p=run/name
+            assert p.stat().st_size==size and hashlib.sha256(p.read_bytes()).hexdigest()==sha
+        # The registry may point to an earlier accepted run within a refinement archive.
+        # Select the unique complete manifest matching the archived verification target.
+        candidates=[]
+        for candidate_manifest in root.rglob('manifest.json'):
+            m=json.loads(candidate_manifest.read_text())
+            frames=sorted(candidate_manifest.parent.glob('frame_*.npz'),key=lambda p:int(p.stem.split('_')[-1]))
+            if len(frames)>=2 and [int(p.stem.split('_')[-1]) for p in frames]==list(range(m.get('diagnostics',{}).get('steps',-1)+1)):
+                candidates.append((candidate_manifest.parent,frames))
+        expected_file=Path('expected-frames.txt')
+        if expected_file.exists():
+            expected=int(expected_file.read_text())
+            candidates=[(p,f) for p,f in candidates if len(f)==expected]
+            assert len(candidates)==1, 'Ambiguous or missing complete archived run'
+            selected,files=candidates[0]
+            assert selected==run, f'Complete archive {selected} differs from verified SQL run {run}; refusing to mix numerical runs'
+        else:
+            files=sorted(run.glob('frame_*.npz'),key=lambda p:int(p.stem.split('_')[-1]))
+        iterator=iter(files)
+        expected=len(files)
     else:
-        files=sorted(run.glob('frame_*.npz'),key=lambda p:int(p.stem.split('_')[-1]))
-    assert len(files)>=2
-    print('CFD_EXPORT_SOURCE',run,len(files),flush=True)
-    with np.load(files[0]) as f:
+        assert stream, 'Checkpoint-backed playback must stream'
+        assert [int(Path(n).stem.split('_')[-1]) for n in frame_names]==list(range(expected)), 'Registered CFD index gap'
+        for name,sha,size in assets:
+            if name not in frame_names:
+                p=run/name
+                with p.open('rb') as f: assert p.stat().st_size==size and hashlib.file_digest(f,'sha256').hexdigest()==sha
+        iterator=iter(frame_source(root,run,assets))
+    assert expected>=2
+    first=next(iterator)
+    files=chain([first],iterator)
+    print('CFD_EXPORT_SOURCE',run,expected,flush=True)
+    with np.load(first) as f:
         nz,ny,nx=f['air_mask'].shape
         data=dict(nx=nx,ny=ny,nz=nz,dx=float(f['dx_m']),dz=float(f['dz_m']),bed=pack(f['bed_m']),mask=pack(f['air_mask']),frames=[])
     with np.load(root/'archived_layers.npz') as f:
@@ -68,6 +85,11 @@ def export(root,out,stream=False):
             data['frames'].append(dict(t=frame['t'],url=chunk.relative_to(out.parent).as_posix()))
         else:
             data['frames'].append(frame)
+    assert len(data['frames'])==expected, 'Incomplete frame source'
+    times=np.asarray([f['t'] for f in data['frames']])
+    assert np.isfinite(times).all() and np.all(np.diff(times)>0), 'Non-contiguous CFD times'
+    if frame_source is not None:
+        assert np.isclose(times[0],0) and np.isclose(times[-1],manifest['diagnostics']['simulated_seconds'])
     data.update(maxima)
     data['streamed']=stream
     data['meta']={k:meta.get(k) for k in ['territory','name','selected_hour','weather_reference','weather_is_local','model_assumptions']}
@@ -76,7 +98,7 @@ def export(root,out,stream=False):
     assert html.count('__CFD_DATA__')==1
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(html.replace('__CFD_DATA__',json.dumps(data,separators=(',',':'),allow_nan=False).replace('<','\\u003c')))
-    print('DYNAMIC_VIEW',meta['territory'],out.stat().st_size,'frames',len(files),'wind',data['maxWind'],'water',data['maxWater'],'rain',data['maxRain'],flush=True)
+    print('DYNAMIC_VIEW',meta['territory'],out.stat().st_size,'frames',len(data['frames']),'wind',data['maxWind'],'water',data['maxWater'],'rain',data['maxRain'],flush=True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--stream',action='store_true');a=p.parse_args();export(a.root,a.out,a.stream)
