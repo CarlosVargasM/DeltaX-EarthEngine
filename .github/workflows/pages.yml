@@ -4,8 +4,13 @@ on:
     branches: [main]
     paths: ['site/**','.github/workflows/pages.yml']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Soil and ecology native acquisition']
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -23,6 +28,19 @@ jobs:
           node-version: '22'
       - run: node --check site/app.js && node --check site/terminal.mjs
       - run: node --test site/pilot-engine.test.mjs
+      - run: node --check site/soil-ecology.mjs
+      - name: Retrieve latest main-branch soil and ecology snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site/data
+          RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/soil-ecology.yml/runs?branch=main&status=completed&per_page=20" --jq '.workflow_runs[].id' || true)
+          for RUN in $RUNS; do
+            if gh run download "$RUN" --name soil-ecology-site --dir site/data; then
+              test -s site/data/soil-ecology.json && break
+            fi
+          done
+          if [ ! -s site/data/soil-ecology.json ]; then echo 'No soil snapshot available; live profile and external viewers remain enabled.'; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
