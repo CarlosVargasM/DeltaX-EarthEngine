@@ -1,0 +1,47 @@
+name: Audit recovered CFD archives and vertical refinement
+on:
+  workflow_run:
+    workflows: ["Recover missing Panama 10m CFD archives"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Recovery run ID
+        required: true
+        default: '50475061255'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [PA-ANCON-01, PA-PNM-01]
+    env:
+      RUN: ${{ github.event.workflow_run.id || inputs.run_id }}
+      SITE: ${{ matrix.site }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-ClimateIntelligence
+          ref: 58f00f871d88808af1db02d3b87af96586b51d53
+          path: shared-cfd
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Audit registries and compare archived final fields
+        env:
+          PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj shapely plotly
+          python -u pilots/cfd_checkpoint_audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CFD-refinement-audit-${{ matrix.site }}
+          path: audit/convergence-audit.json
+          if-no-files-found: error
