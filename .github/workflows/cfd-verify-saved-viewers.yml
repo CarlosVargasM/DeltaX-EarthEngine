@@ -1,0 +1,101 @@
+name: Verify saved Panama CFD viewers without re-export
+on:
+  push:
+    paths: ['.github/workflows/cfd-verify-saved-viewers.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {site: PA-BIOMUSEO-01, artifact: 17312452469, states: 177}
+          - {site: PA-ANCON-01, artifact: 17313140233, states: 219}
+          - {site: PA-PNM-01, artifact: 17313790264, states: 222}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT: ${{ matrix.artifact }}
+      SITE: ${{ matrix.site }}
+      STATES: ${{ matrix.states }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - id: archive
+        name: Reuse complete published replay archive (no solver, no duplicate export)
+        run: |
+          set -euo pipefail
+          python -m pip install stream-unzip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" | python -c '
+          import sys, os
+          from pathlib import Path
+          from stream_unzip import stream_unzip
+          for name, size, chunks in stream_unzip(iter(lambda:sys.stdin.buffer.read(1024*1024),b"")):
+              relative=Path(name.decode("utf-8"))
+              assert not relative.is_absolute() and ".." not in relative.parts
+              dst=Path("saved")/relative
+              if name.endswith(b"/"):
+                  dst.mkdir(parents=True,exist_ok=True)
+                  for _ in chunks:pass
+              else:
+                  dst.parent.mkdir(parents=True,exist_ok=True)
+                  with dst.open("wb") as out:
+                      for chunk in chunks:out.write(chunk)
+          '
+          python - <<'PY'
+          from pathlib import Path
+          import json,os
+          html=list(Path('saved').rglob('replay.html'))
+          assert len(html)==1
+          folder=html[0].parent
+          selection=json.loads((folder/'archive-selection.json').read_text())
+          assert selection['territory']==os.environ['SITE'] and selection['expected_frames']==int(os.environ['STATES']) and selection['dz_m']==3.75
+          assert len(list((folder/'replay_frames').glob('*.f64.gz')))==int(os.environ['STATES'])
+          s=html[0].read_text()
+          start=s.index('<script type="module">')+len('<script type="module">')
+          end=s.index('</script>',start)
+          source=Path('pilots/meteorology_ar_geometry.mjs').read_text()+'\n'+Path('pilots/panama_cfd_ar.mjs').read_text()
+          html[0].write_text(s[:start]+source+s[end:])
+          Path('archive-selection.json').write_text(json.dumps(selection,indent=2))
+          Path('expected-frames.txt').write_text(str(selection['expected_frames']))
+          Path('viewer-root.txt').write_text(str(folder))
+          print('SAVED_VIEWER_REUSED',selection,flush=True)
+          PY
+      - name: Install browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+      - name: Verify compass, GPS and camera
+        id: ar
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 --directory "$(cat viewer-root.txt)" > ar-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill $SERVER 2>/dev/null || true' EXIT
+          until curl -fsS http://127.0.0.1:8765/replay.html > /dev/null; do sleep 1; done
+          set -o pipefail
+          node pilots/test_cfd_ar.cjs http://127.0.0.1:8765/replay.html | tee ar-evidence.log
+      - name: Draw every exact archived state in Chromium
+        if: always() && steps.archive.outcome == 'success'
+        run: |
+          python -m http.server 8766 --bind 127.0.0.1 --directory "$(cat viewer-root.txt)" > replay-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill $SERVER 2>/dev/null || true' EXIT
+          until curl -fsS http://127.0.0.1:8766/replay.html > /dev/null; do sleep 1; done
+          node pilots/test_cfd_all_frames.cjs http://127.0.0.1:8766/replay.html expected-frames.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: saved-viewer-verification-${{ matrix.site }}
+          path: |
+            archive-selection.json
+            expected-frames.txt
+            ar-evidence.log
+            ar-http.log
+            replay-http.log
+            frame-evidence.jsonl
+          if-no-files-found: warn
