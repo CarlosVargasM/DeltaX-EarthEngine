@@ -1,6 +1,6 @@
 """Export a standalone interactive Canvas 3D viewer from archived CFD results.
 No solver execution, no new EarthEngine requests. Coordinates and vectors in SI."""
-import argparse, json, sqlite3, hashlib
+import argparse, json, sqlite3, hashlib, gzip
 from pathlib import Path
 import numpy as np
 
@@ -8,7 +8,7 @@ def pack(a, digits=6):
     a=np.asarray(a,dtype=float)
     return np.round(np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.),digits).ravel().tolist()
 
-def export(root,out):
+def export(root,out,stream=False):
     meta=json.loads((root/'source_provenance.json').read_text())
     with sqlite3.connect((root/'registry.sqlite').resolve().as_uri()+'?mode=ro',uri=True) as c:
         assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
@@ -50,14 +50,27 @@ def export(root,out):
         data['inside']=pack(f['inside'])
         data['land']=pack(f['landcover'])
         data['historicWater']=pack(f['surface_water'])
-    for path in files:
+    out.parent.mkdir(parents=True,exist_ok=True)
+    frame_dir=out.parent/(out.stem+'_frames')
+    if stream: frame_dir.mkdir(parents=True,exist_ok=True)
+    maxima=dict(maxWind=0.,maxWater=0.,maxRain=0.,maxDepth=0.)
+    for i,path in enumerate(files):
         with np.load(path) as f:
-            data['frames'].append(dict(t=float(f['time_s']),wind=pack(f['wind_velocity_m_s']),water=pack(f['water_velocity_m_s'],10),depth=pack(f['water_depth_m'],10),rain=pack(f['rain_kg_kg'],10),precip=pack(f['precipitation_mm_h']),temp=pack(f['temperature_K'],4)))
+            frame=dict(t=float(f['time_s']),wind=pack(f['wind_velocity_m_s']),water=pack(f['water_velocity_m_s'],10),depth=pack(f['water_depth_m'],10),rain=pack(f['rain_kg_kg'],10),precip=pack(f['precipitation_mm_h']),temp=pack(f['temperature_K'],4))
+        maxima['maxWind']=max(maxima['maxWind'],float(np.linalg.norm(np.array(frame['wind']).reshape(3,-1),axis=0).max()))
+        maxima['maxWater']=max(maxima['maxWater'],float(np.linalg.norm(np.array(frame['water']).reshape(2,-1),axis=0).max()))
+        maxima['maxRain']=max(maxima['maxRain'],max(frame['rain']))
+        maxima['maxDepth']=max(maxima['maxDepth'],max(frame['depth']))
+        if stream:
+            chunk=frame_dir/f'frame_{i:06d}.json.gz'
+            with gzip.open(chunk,'wt',encoding='utf-8',compresslevel=6) as z:
+                json.dump(frame,z,separators=(',',':'),allow_nan=False)
+            data['frames'].append(dict(t=frame['t'],url=chunk.relative_to(out.parent).as_posix()))
+        else:
+            data['frames'].append(frame)
+    data.update(maxima)
+    data['streamed']=stream
     data['meta']={k:meta.get(k) for k in ['territory','name','selected_hour','weather_reference','weather_is_local','model_assumptions']}
-    data['maxWind']=max(float(np.linalg.norm(np.array(f['wind']).reshape(3,-1),axis=0).max()) for f in data['frames'])
-    data['maxWater']=max(float(np.linalg.norm(np.array(f['water']).reshape(2,-1),axis=0).max()) for f in data['frames'])
-    data['maxRain']=max(max(f['rain']) for f in data['frames'])
-    data['maxDepth']=max(max(f['depth']) for f in data['frames'])
     assert data['maxWind']>0
     html=Path(__file__).with_name('panama_cfd_dynamic.html').read_text()
     assert html.count('__CFD_DATA__')==1
@@ -66,4 +79,4 @@ def export(root,out):
     print('DYNAMIC_VIEW',meta['territory'],out.stat().st_size,'frames',len(files),'wind',data['maxWind'],'water',data['maxWater'],'rain',data['maxRain'],flush=True)
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();export(a.root,a.out)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--stream',action='store_true');a=p.parse_args();export(a.root,a.out,a.stream)
