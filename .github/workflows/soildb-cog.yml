@@ -1,0 +1,46 @@
+name: OpenLandMap Soildb direct COG acquisition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pilots/soildb_cog.py','.github/workflows/soildb-cog.yml']
+permissions:
+  contents: read
+concurrency:
+  group: soildb-cog-acquisition
+  cancel-in-progress: false
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine rasterio
+      - name: Acquire original OpenGeoHub raster windows, no Earth Engine authentication
+        env:
+          PYTHONPATH: .:pilots
+        run: python -u pilots/soildb_cog.py --out soildb-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soildb-direct-rasters
+          path: soildb-output/rasters/
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soildb-direct-site
+          path: soildb-output/soildb-30m.json
+          if-no-files-found: warn
+          retention-days: 90

@@ -5,7 +5,7 @@ on:
     paths: ['site/**','.github/workflows/pages.yml']
   workflow_dispatch:
   workflow_run:
-    workflows: ['Soil and ecology native acquisition']
+    workflows: ['Soil and ecology native acquisition','OpenLandMap Soildb direct COG acquisition']
     types: [completed]
     branches: [main]
 permissions:
@@ -41,6 +41,16 @@ jobs:
             fi
           done
           if [ ! -s site/data/soil-ecology.json ]; then echo 'No soil snapshot available; live profile and external viewers remain enabled.'; fi
+      - name: Retrieve latest direct Soildb COG snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/soildb-cog.yml/runs?branch=main&status=completed&per_page=20" --jq '.workflow_runs[].id' || true)
+          for RUN in $RUNS; do
+            if gh run download "$RUN" --name soildb-direct-site --dir site/data; then
+              test -s site/data/soildb-30m.json && break
+            fi
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
