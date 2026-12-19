@@ -1,0 +1,23 @@
+{
+  "crops": 503,
+  "total_native_rgb_pixels": 47628410,
+  "min_side_px": 94,
+  "max_side_px": 714,
+  "bytes": 74686254,
+  "sha256": "f99d7f371abd73068d72459681308c521bfbd6052f04102eb6637f46bbb33b96",
+  "site": "PA-PNM-01",
+  "source_doi": "10.60635/C34W2W",
+  "source_manifest": "data/orthophotos/panama/pnm-2023-manifest.json",
+  "resolution_m": 0.06,
+  "candidate_centers_with_valid_pixels": 582,
+  "candidate_complete_crops": 503,
+  "total_inventory_candidates": 7418,
+  "source_images_private": true,
+  "original_pixels_preserved": true,
+  "model_inference_executed": false,
+  "individual_species_assigned": 0,
+  "model_access": {
+    "sam3": "HTTP 401 GatedRepo, no authorized local snapshot",
+    "dinov3": "HTTP 401 GatedRepo, no authorized local snapshot"
+  }
+}
