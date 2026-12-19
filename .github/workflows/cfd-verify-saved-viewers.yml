@@ -30,23 +30,8 @@ jobs:
         name: Reuse complete published replay archive (no solver, no duplicate export)
         run: |
           set -euo pipefail
-          python -m pip install stream-unzip
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" | python -c '
-          import sys, os
-          from pathlib import Path
-          from stream_unzip import stream_unzip
-          for name, size, chunks in stream_unzip(iter(lambda:sys.stdin.buffer.read(1024*1024),b"")):
-              relative=Path(name.decode("utf-8"))
-              assert not relative.is_absolute() and ".." not in relative.parts
-              dst=Path("saved")/relative
-              if name.endswith(b"/"):
-                  dst.mkdir(parents=True,exist_ok=True)
-                  for _ in chunks:pass
-              else:
-                  dst.parent.mkdir(parents=True,exist_ok=True)
-                  with dst.open("wb") as out:
-                      for chunk in chunks:out.write(chunk)
-          '
+          python -m pip install requests
+          python -u pilots/extract_saved_cfd_artifact.py
           python - <<'PY'
           from pathlib import Path
           import json,os
