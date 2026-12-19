@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "product": "Meta/WRI CHMv2",
+  "source": "https://registry.opendata.aws/dataforgood-fb-forestsv2/",
+  "license": "CC BY 4.0",
+  "acquisition_date": null,
+  "scope": "Operational Panama monitoring polygons, not legal boundaries",
+  "encoding": "gzip SQLite height_runs; 255=invalid, original valid integer metres 0..254; each run starts at native column",
+  "archive_sha256": "be687d9e7ecdf241012c2d7d65aee91d03514e641449ab19358f27035b369bfa",
+  "original_sqlite_sha256": "5ac5d27fce3d9084bc026954be747cadf0601505695028d45c316ee83e23f7a2",
+  "original_artifact_zip_sha256": "0949dcdc2cb49b7117bda266983323b4bc311fd721966e6c1d1f8f027cc3bbb3",
+  "logical_sha256": "210dede84b3ebdb1b25bc80746d899dcbd3a2ada671f53e9a6fc1098b8440070",
+  "coverage": [
+    {
+      "site": "PA-ANCON-01",
+      "tile": "0322211321",
+      "expected": 438439,
+      "valid": 438439
+    },
+    {
+      "site": "PA-BIOMUSEO-01",
+      "tile": "0322211321",
+      "expected": 78698,
+      "valid": 78698
+    },
+    {
+      "site": "PA-PNM-01",
+      "tile": "0322211321",
+      "expected": 1504132,
+      "valid": 1504132
+    }
+  ],
+  "parts": [
+    {
+      "path": "native.sqlite.gz.part-000",
+      "sha256": "d25a187de7fcefa01f0510314488a12600962821d9ab91845a7ca6e43cf4604e",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-001",
+      "sha256": "f317710d21139dc0a6173740de78008c67d46f3b23f98c84a5f48928f84d2c90",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-002",
+      "sha256": "2e3a71eca30cdfc792e8cc3fe932d8b959d5f9bd3b3281c4211c3a048045d1f5",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-003",
+      "sha256": "9fbbd66909e24068ac5be543c24b4dd4e8198298379ba7ae7a581e3283142fff",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-004",
+      "sha256": "a0428fcbbdee35d02955b41d65bf90726fefcc7a8ef243f42ba5f93d993585fc",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-005",
+      "sha256": "ab498699231bc9babe988eaf0ee8e0360f155dec480afa809ab790e04b399d96",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-006",
+      "sha256": "8830ee390e827e87676611d5fdfb205fc024d468882daa3582cad0887521680f",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-007",
+      "sha256": "cb539a67e91c61e705e89081a040fa9c09b404b5187c16d7fc28e28ca4b51218",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-008",
+      "sha256": "ecb043d9db7440db6d37b7c9e4fa6cbb404000e248fcb5476d3fbaa5898d713e",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-009",
+      "sha256": "c31adb30fd8d3176b52e7c7af44d734fbb324dc8356050690e2970a8a8c7241e",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-010",
+      "sha256": "fbd8559463034762c9ae1a6b3e7e6d959f89e76dd1e2014089f387bc9d9b913b",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-011",
+      "sha256": "7c98ec81f03aa10e280f174a44d2e51a726091d8b93ae2377310df30eb1c6299",
+      "size": 65536
+    },
+    {
+      "path": "native.sqlite.gz.part-012",
+      "sha256": "2fc4326dc552737be65fcebbf0550643a2ebe37ef9534aea89a67beae07cca8b",
+      "size": 49243
+    }
+  ]
+}
