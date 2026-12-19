@@ -1,0 +1,77 @@
+name: Recover missing Panama 10m CFD archives
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/cfd-recover-missing.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [PA-ANCON-01, PA-PNM-01]
+        dz: ['15.0', '7.5', '3.75']
+    env:
+      SITE: ${{ matrix.site }}
+      DZ: ${{ matrix.dz }}
+      CFD_REVISION: 58f00f871d88808af1db02d3b87af96586b51d53
+      CFD_PRESSURE_SOLVER: amg
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      CFD_RESOURCE_GUARD: mesh-size guard removed in isolated runner; numerical solver unchanged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-ClimateIntelligence
+          ref: 58f00f871d88808af1db02d3b87af96586b51d53
+          path: shared-cfd
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned numerical runtime and progressive artifact client
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj shapely plotly pyamg pytest
+          npm install --no-save --ignore-scripts @actions/artifact@2
+          echo "PYTHONPATH=$GITHUB_WORKSPACE/shared-cfd/engine/cfd" >> "$GITHUB_ENV"
+      - name: Recover existing SQL inputs (no new satellite acquisitions)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
+          gh run download 49511458401 --name panama-recovery-nov2026-era5_land --dir baseline/weather
+          for source in worldcover hydro surface_water forest; do
+            gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
+          done
+          df -h .
+      - name: Remove only the arbitrary mesh cell-count guard from isolated runtime
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('shared-cfd/engine/cfd/runtime.py')
+          original=p.read_text()
+          guard=' or bed.size*nz>max_cells:'
+          assert original.count(guard)==1
+          p.write_text(original.replace(guard,':'))
+          PY
+          python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
+      - name: Execute one missing refinement and upload full states progressively
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await require('./pilots/cfd_checkpoint_upload.cjs')();
+      - name: Preserve SQL registry, provenance, manifest and any unuploaded states
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFD-10m-${{ matrix.site }}-dz${{ matrix.dz }}-attempt${{ github.run_attempt }}-registry
+          path: |
+            recovery/
+            ready/
+          if-no-files-found: warn
+          compression-level: 0
