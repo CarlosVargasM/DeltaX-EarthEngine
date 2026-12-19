@@ -1,6 +1,8 @@
 """Replace only the visualization terrain in the verified dynamic CFD viewer."""
 import argparse,json,re
 from pathlib import Path
+import numpy as np
+from pyproj import Transformer
 from panama_native_terrain import reconstruct
 from panama_cfd_dynamic import export
 
@@ -12,6 +14,11 @@ def build_view(archived,sources,out,stream=False):
     marker='<script id="data" type="application/json">'
     start=html.index(marker)+len(marker);stop=html.index('</script>',start)
     data=json.loads(html[start:stop]);data['native']=mesh
+    dx=float(data['dx'])
+    east,north=np.meshgrid(meta['origin_easting']+(np.arange(data['nx'])+.5)*dx,meta['origin_northing']+(np.arange(data['ny'])+.5)*dx)
+    lon,lat=Transformer.from_crs(meta['crs'],'EPSG:4326',always_xy=True).transform(east.ravel(),north.ravel())
+    assert np.isfinite(lon).all() and np.isfinite(lat).all()
+    data['geo']={'lat':lat.tolist(),'lon':lon.tolist(),'crs':meta['crs'],'elevationOffsetM':meta['elevation_offset_m'],'terrainHeightDatum':'source DEM; not assumed WGS84 ellipsoidal'}
     html=html[:start]+json.dumps(data,separators=(',',':'),allow_nan=False).replace('<','\\u003c')+html[stop:]
     def replace(start,end,new):
         nonlocal html
@@ -30,6 +37,12 @@ def build_view(archived,sources,out,stream=False):
     html=html.replace('id="reset">Restablecer vista</button>','id="reset">Restablecer vista</button><button id="fullscreen">Pantalla completa</button>')
     html=html.replace('id="error"></small>','id="error"></small><small id="relief"></small><label><input id="contour" type="checkbox" checked> Curvas de nivel</label><label><input id="edge" type="checkbox" checked> Perímetro</label>')
     html=html.replace('startReplay();','initNative();startReplay();')
+    html=html.replace('function draw(f){','function draw(f){window.cfdReplaySnapshot={data:D,frame:f,time:t};')
+    html=html.replace('id="fullscreen">Pantalla completa</button>','id="fullscreen">Pantalla completa</button><button id="cfd-ar-open">RA / Cámara</button>')
+    ar_geometry=Path(__file__).with_name('meteorology_ar_geometry.mjs').read_text()
+    ar_adapter=Path(__file__).with_name('panama_cfd_ar.mjs').read_text()
+    assert '</script>' not in ar_geometry and '</script>' not in ar_adapter
+    html=html.replace('</body></html>','<script type="module">'+ar_geometry+'\n'+ar_adapter+'</script></body></html>')
     html=html.replace('first:wind[0]?', 'nativeVertices:D.native.vertices.length,nativeFaces:D.native.faces.length,relief:D.native.summary.relief_m,verticalScale:1,first:wind[0]?')
     html=html.replace('Campos CFD archivados. Reproducción cíclica de 30 s, interpolación temporal y advección de partículas; agua con amplificación visual de velocidad indicada, lluvia a 5 m/s del modelo. No es pronóstico ni realidad aumentada.', 'Relieve DEM nativo, escala vertical 1:1; clases WorldCover observadas, no fotografía ni árboles individuales. Campos CFD según la resolución indicada en la leyenda; DEM original conservado, sin atribuir precisión topográfica adicional. Velocidad del agua sin amplificación adicional; lluvia a 5 m/s como hipótesis del modelo.')
     html=html.replace('const waterFactor=D.maxWater>0?Math.max(1,Math.min(100000, .35/D.maxWater)):1;', 'const waterFactor=1;')
