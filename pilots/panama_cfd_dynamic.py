@@ -5,9 +5,10 @@ from pathlib import Path
 from itertools import chain
 import numpy as np
 
-def pack(a, digits=6):
+def pack(a, digits=6, binary=False):
     a=np.asarray(a,dtype=float)
-    return np.round(np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.),digits).ravel().tolist()
+    rounded=np.round(np.nan_to_num(a,nan=0.,posinf=0.,neginf=0.),digits).ravel()
+    return rounded if binary else rounded.tolist()
 
 def export(root,out,stream=False,frame_source=None):
     meta=json.loads((root/'source_provenance.json').read_text())
@@ -73,16 +74,22 @@ def export(root,out,stream=False,frame_source=None):
     maxima=dict(maxWind=0.,maxWater=0.,maxRain=0.,maxDepth=0.)
     for i,path in enumerate(files):
         with np.load(path) as f:
-            frame=dict(t=float(f['time_s']),wind=pack(f['wind_velocity_m_s']),water=pack(f['water_velocity_m_s'],10),depth=pack(f['water_depth_m'],10),rain=pack(f['rain_kg_kg'],10),precip=pack(f['precipitation_mm_h']),temp=pack(f['temperature_K'],4))
-        maxima['maxWind']=max(maxima['maxWind'],float(np.linalg.norm(np.array(frame['wind']).reshape(3,-1),axis=0).max()))
-        maxima['maxWater']=max(maxima['maxWater'],float(np.linalg.norm(np.array(frame['water']).reshape(2,-1),axis=0).max()))
-        maxima['maxRain']=max(maxima['maxRain'],max(frame['rain']))
-        maxima['maxDepth']=max(maxima['maxDepth'],max(frame['depth']))
+            frame=dict(t=float(f['time_s']),wind=pack(f['wind_velocity_m_s'],binary=stream),water=pack(f['water_velocity_m_s'],10,binary=stream),depth=pack(f['water_depth_m'],10,binary=stream),rain=pack(f['rain_kg_kg'],10,binary=stream),precip=pack(f['precipitation_mm_h'],binary=stream),temp=pack(f['temperature_K'],4,binary=stream))
+        maxima['maxWind']=max(maxima['maxWind'],float(np.linalg.norm(np.asarray(frame['wind']).reshape(3,-1),axis=0).max()))
+        maxima['maxWater']=max(maxima['maxWater'],float(np.linalg.norm(np.asarray(frame['water']).reshape(2,-1),axis=0).max()))
+        maxima['maxRain']=max(maxima['maxRain'],float(np.max(frame['rain'])))
+        maxima['maxDepth']=max(maxima['maxDepth'],float(np.max(frame['depth'])))
         if stream:
-            chunk=frame_dir/f'frame_{i:06d}.json.gz'
-            with gzip.open(chunk,'wt',encoding='utf-8',compresslevel=6) as z:
-                json.dump(frame,z,separators=(',',':'),allow_nan=False)
-            data['frames'].append(dict(t=frame['t'],url=chunk.relative_to(out.parent).as_posix()))
+            # Preserve the numeric values of the existing export. Binary Float64
+            # avoids the large transient UTF-8 JSON strings and boxed JS arrays.
+            # Explicit little-endian layout: time, wind, water, depth, rain,
+            # precipitation, temperature. The complete grid is retained.
+            chunk=frame_dir/f'frame_{i:06d}.f64.gz'
+            with gzip.open(chunk,'wb',compresslevel=6) as z:
+                z.write(np.asarray([frame['t']],dtype='<f8').tobytes())
+                for field in ('wind','water','depth','rain','precip','temp'):
+                    z.write(np.asarray(frame[field],dtype='<f8').tobytes())
+            data['frames'].append(dict(t=frame['t'],url=chunk.relative_to(out.parent).as_posix(),format='f64le-v1'))
         else:
             data['frames'].append(frame)
     assert len(data['frames'])==expected, 'Incomplete frame source'
