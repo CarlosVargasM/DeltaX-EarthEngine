@@ -1,0 +1,232 @@
+{
+  "site": "PA-PNM-01",
+  "source_doi": "10.60635/C34W2W",
+  "source_acquisition_year": 2023,
+  "source": "Smithsonian ForestGEO, direct DataONE TIFF directory",
+  "source_redistribution_license_verified": false,
+  "source_native_images_redistributed": false,
+  "candidate_geojson_sha256": "63f4763b81b2bbc5d9e15c28abe7822dcaa830bbe3ad314defdede75336ba1fc",
+  "total_pnm_candidates": 7418,
+  "candidate_centers_nonblack_and_mask_valid_unique": 582,
+  "candidate_complete_square_in_single_tile_unique": 503,
+  "coverage_definition": "Center pixel inside image, valid according to GDAL dataset mask and at least one nonzero RGB channel. Full patch is an axis-aligned square of side CHMv2 equivalent crown diameter, fully contained and nonblack/mask-valid within one native tile; no proof of exact crown shape or species. Cross-tile patches not counted as complete.",
+  "species_inference_executed": false,
+  "tiles": [
+    {
+      "name": "_PAN_2023_659500_994000.tif",
+      "url": "https://smithsonian.dataone.org/datasets/ALS_Panama_2023/05_Parque_Natural_Metropolitano/08_Orthophoto/Tiles/TIFF/_PAN_2023_659500_994000.tif",
+      "bytes": 11345590,
+      "etag": "\"ad1eb6-6284c93d9cc5a\"",
+      "sha256": "0b1ddd07a1d8471a8dfb0f539cce597e89e1d67e567d3afb11de60a4ef53ce0e",
+      "crs": "EPSG:32617",
+      "transform": [
+        0.05999999999999776,
+        0.0,
+        659499.9999855619,
+        0.0,
+        -0.05999999999999776,
+        994500.0000057479
+      ],
+      "bounds": [
+        659499.9999855619,
+        994000.0200057479,
+        659999.9799855619,
+        994500.0000057479
+      ],
+      "width": 8333,
+      "height": 8333,
+      "resolution_m": [
+        0.05999999999999776,
+        0.05999999999999776
+      ],
+      "bands": 4,
+      "nodata": null,
+      "mask_flags": [
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "all_valid"
+        ]
+      ],
+      "declared_valid_pixels": 2930854,
+      "nonblack_and_mask_valid_pixels": 2930854,
+      "candidate_centers_inside": 964,
+      "candidate_centers_declared_valid": 40,
+      "candidate_centers_nonblack_and_mask_valid": 40,
+      "candidate_complete_square_single_tile": 25
+    },
+    {
+      "name": "_PAN_2023_659500_994500.tif",
+      "url": "https://smithsonian.dataone.org/datasets/ALS_Panama_2023/05_Parque_Natural_Metropolitano/08_Orthophoto/Tiles/TIFF/_PAN_2023_659500_994500.tif",
+      "bytes": 21728891,
+      "etag": "\"14b8e7b-6284c93d95ef9\"",
+      "sha256": "4bff35c6e459f765581c4ad30f47ecebb2f2bff97c54dd43ac82284591f0209f",
+      "crs": "EPSG:32617",
+      "transform": [
+        0.05999999999999776,
+        0.0,
+        659500.0000109526,
+        0.0,
+        -0.05999999999999776,
+        995000.0000024519
+      ],
+      "bounds": [
+        659500.0000109526,
+        994500.020002452,
+        659999.9800109526,
+        995000.0000024519
+      ],
+      "width": 8333,
+      "height": 8333,
+      "resolution_m": [
+        0.05999999999999776,
+        0.05999999999999776
+      ],
+      "bands": 4,
+      "nodata": null,
+      "mask_flags": [
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "all_valid"
+        ]
+      ],
+      "declared_valid_pixels": 5861441,
+      "nonblack_and_mask_valid_pixels": 5861441,
+      "candidate_centers_inside": 920,
+      "candidate_centers_declared_valid": 85,
+      "candidate_centers_nonblack_and_mask_valid": 85,
+      "candidate_complete_square_single_tile": 61
+    },
+    {
+      "name": "_PAN_2023_660000_994000.tif",
+      "url": "https://smithsonian.dataone.org/datasets/ALS_Panama_2023/05_Parque_Natural_Metropolitano/08_Orthophoto/Tiles/TIFF/_PAN_2023_660000_994000.tif",
+      "bytes": 66331085,
+      "etag": "\"3f421cd-6284c93d88437\"",
+      "sha256": "616d3d7727d52af7788f345ec8d0e53e1ac8a8157be945c6c5250aa2db8752a0",
+      "crs": "EPSG:32617",
+      "transform": [
+        0.05999999999999776,
+        0.0,
+        660000.0,
+        0.0,
+        -0.05999999999999776,
+        994499.999993907
+      ],
+      "bounds": [
+        660000.0,
+        994000.0199939071,
+        660499.98,
+        994499.999993907
+      ],
+      "width": 8333,
+      "height": 8333,
+      "resolution_m": [
+        0.05999999999999776,
+        0.05999999999999776
+      ],
+      "bands": 4,
+      "nodata": null,
+      "mask_flags": [
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "all_valid"
+        ]
+      ],
+      "declared_valid_pixels": 20673378,
+      "nonblack_and_mask_valid_pixels": 20673378,
+      "candidate_centers_inside": 670,
+      "candidate_centers_declared_valid": 217,
+      "candidate_centers_nonblack_and_mask_valid": 217,
+      "candidate_complete_square_single_tile": 194
+    },
+    {
+      "name": "_PAN_2023_660000_994500.tif",
+      "url": "https://smithsonian.dataone.org/datasets/ALS_Panama_2023/05_Parque_Natural_Metropolitano/08_Orthophoto/Tiles/TIFF/_PAN_2023_660000_994500.tif",
+      "bytes": 94928026,
+      "etag": "\"5a87c9a-6284c93d63273\"",
+      "sha256": "b77a56505bf33b2b62fd8b213c9147e6fd029fe9e70e774a6273d118ae696496",
+      "crs": "EPSG:32617",
+      "transform": [
+        0.05999999999999776,
+        0.0,
+        660000.0,
+        0.0,
+        -0.05999999999999776,
+        995000.0000024519
+      ],
+      "bounds": [
+        660000.0,
+        994500.020002452,
+        660499.98,
+        995000.0000024519
+      ],
+      "width": 8333,
+      "height": 8333,
+      "resolution_m": [
+        0.05999999999999776,
+        0.05999999999999776
+      ],
+      "bands": 4,
+      "nodata": null,
+      "mask_flags": [
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "per_dataset",
+          "alpha"
+        ],
+        [
+          "all_valid"
+        ]
+      ],
+      "declared_valid_pixels": 29094107,
+      "nonblack_and_mask_valid_pixels": 29094107,
+      "candidate_centers_inside": 361,
+      "candidate_centers_declared_valid": 240,
+      "candidate_centers_nonblack_and_mask_valid": 240,
+      "candidate_complete_square_single_tile": 223
+    }
+  ],
+  "records_path": "data/orthophotos/panama/pnm-2023-candidates.json",
+  "source_originals_storage": "Original TIFFs downloaded and byte-validated; kept out of this public Git repository because redistribution rights were not verified. The source URL and SHA-256 for each original are provided.",
+  "downloaded_total_bytes": 194333592,
+  "candidate_centers_inside_nominal_tiff_bounds": 2915
+}
