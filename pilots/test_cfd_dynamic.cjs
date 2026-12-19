@@ -3,7 +3,7 @@ const {pathToFileURL}=require('url');
 const assert=require('assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try{const page=await browser.newPage({viewport:{width:1280,height:850}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.goto(pathToFileURL(require('path').resolve(process.argv[2])).href);await page.waitForFunction(()=>window.cfdState&&cfdState().count>10);
+page.setDefaultTimeout(0);await page.goto(/^https?:/.test(process.argv[2])?process.argv[2]:pathToFileURL(require('path').resolve(process.argv[2])).href);await page.waitForFunction(()=>window.cfdState&&(cfdState().error||cfdState().ready&&cfdState().count>10));assert.equal(await page.evaluate(()=>cfdState().error),null);
 const a=await page.evaluate(()=>cfdState());await page.waitForFunction(n=>cfdState().advances>n+100,a.advances);const b=await page.evaluate(()=>cfdState());
 assert(b.wind>0&&b.advances>a.advances);assert.notDeepEqual(a.first,b.first);
 await page.locator('#play').click();const p=await page.evaluate(()=>cfdState());await page.waitForTimeout(250);const q=await page.evaluate(()=>cfdState());assert.equal(q.time,p.time);assert.equal(q.advances,p.advances);
