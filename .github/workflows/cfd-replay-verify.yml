@@ -30,7 +30,42 @@ jobs:
           SITE: ${{ matrix.territory }}
         run: |
           if ! gh run download "$RUN" --name "CFD-numeric-$SITE" --dir archived; then
-            gh run download "$RUN" --name "CFD-10m-refinement-$SITE" --dir archived
+            if ! gh run download "$RUN" --name "CFD-10m-refinement-$SITE" --dir archived; then
+              if [ "$SITE" != PA-ANCON-01 ]; then
+                echo "No complete archived simulation for $SITE" >&2
+                exit 1
+              fi
+              # Completed 15 m vertical trial only; replay does not establish convergence.
+              gh run download 50429874666 --name "CFD-10m-$SITE-dz15.0-attempt1-registry" --dir archived
+              gh run download 50429874666 --pattern "CFD-10m-$SITE-dz15.0-attempt1-part-*" --dir chunks
+              python - <<'PY'
+          from pathlib import Path
+          import hashlib, shutil, json
+          roots=list(Path('archived').rglob('registry.sqlite'))
+          assert len(roots)==1, roots
+          root=roots[0].parent
+          seen=set()
+          for ledger in Path('chunks').rglob('checkpoint-index/*.json'):
+              chunk=ledger.parent.parent
+              for row in json.loads(ledger.read_text()):
+                  rel=Path(row['path'])
+                  assert not rel.is_absolute() and '..' not in rel.parts
+                  src=chunk/rel
+                  assert rel not in seen, rel
+                  seen.add(rel)
+                  with src.open('rb') as stream:
+                      assert hashlib.file_digest(stream,'sha256').hexdigest()==row['sha256'], rel
+                  dst=root/rel
+                  dst.parent.mkdir(parents=True,exist_ok=True)
+                  if dst.exists():
+                      with dst.open('rb') as stream:
+                          assert hashlib.file_digest(stream,'sha256').hexdigest()==row['sha256'], rel
+                  else:
+                      shutil.move(src,dst)
+          assert seen, 'No checkpoint states recovered'
+          print('RECOVERED_HASH_VERIFIED_STATES',len(seen))
+          PY
+            fi
           fi
           gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
           gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
