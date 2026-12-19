@@ -1,0 +1,31 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+ try{
+  const context=await browser.newContext({permissions:['geolocation','camera'],viewport:{width:900,height:700}});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(0);
+  await page.goto(process.argv[2]);
+  await page.waitForFunction(()=>window.cfdReplaySnapshot?.data.geo&&window.cfdState?.().ready);
+  const location=await page.evaluate(()=>{
+   const D=window.cfdReplaySnapshot.data,i=D.inside.findIndex(x=>x===1);
+   if(i<0)throw Error('No in-domain CFD cell');
+   return {latitude:D.geo.lat[i],longitude:D.geo.lon[i],accuracy:1};
+  });
+  await context.setGeolocation(location);
+  await page.locator('#cfd-ar-open').click();
+  await page.waitForFunction(()=>document.querySelector('#cfd-ar-info')?.textContent.includes('Celda más próxima'));
+  await page.evaluate(()=>{const e=new Event('deviceorientationabsolute');Object.defineProperties(e,{absolute:{value:true},alpha:{value:90},beta:{value:90},gamma:{value:0}});window.dispatchEvent(e)});
+  await page.waitForFunction(()=>document.querySelector('#cfd-ar-info')?.textContent.includes('270'));
+  await page.waitForFunction(()=>document.getElementById('cfd-ar-video')?.srcObject?.getVideoTracks().length===1);
+  const s=await page.evaluate(()=>({info:document.querySelector('#cfd-ar-info').textContent,note:document.querySelector('#cfd-ar-note').textContent,geo:window.cfdReplaySnapshot.data.geo.crs,stream:document.getElementById('cfd-ar-video').srcObject.getTracks().map(t=>t.readyState)}));
+  assert(s.info.includes('Viento CFD')&&s.info.includes('Lluvia CFD')&&s.info.includes('Agua CFD'));assert(s.note.includes('no anclaje óptico'));assert(s.stream.every(x=>x==='live'));assert.equal(s.geo,'EPSG:32617');
+  await page.locator('#cfd-ar-lang').click();await page.waitForFunction(()=>document.querySelector('#cfd-ar-info').textContent.includes('Nearest cell'));
+  await page.evaluate(()=>{window.testARTracks=document.getElementById('cfd-ar-video').srcObject.getTracks()});
+  await page.locator('#cfd-ar-close').click();
+  assert(await page.locator('#cfd-ar').isHidden());assert(await page.evaluate(()=>window.testARTracks.every(t=>t.readyState==='ended')));
+  assert.deepEqual(errors,[]);
+  console.log('CFD_AR_BROWSER_OK',JSON.stringify({coordinates:true,syntheticCamera:true,syntheticCompass:true,windWaterRain:true,language:true,cameraCleanup:true,opticalAnchoring:false}));
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
