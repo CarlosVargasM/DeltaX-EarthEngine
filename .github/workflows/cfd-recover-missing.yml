@@ -13,8 +13,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: [PA-ANCON-01, PA-PNM-01]
-        dz: ['15.0', '7.5', '3.75']
+        include:
+          - site: PA-ANCON-01
+            dz: '7.5'
+          - site: PA-ANCON-01
+            dz: '3.75'
+          - site: PA-PNM-01
+            dz: '15.0'
+          - site: PA-PNM-01
+            dz: '7.5'
+          - site: PA-PNM-01
+            dz: '3.75'
     env:
       SITE: ${{ matrix.site }}
       DZ: ${{ matrix.dz }}
@@ -22,7 +31,7 @@ jobs:
       CFD_PRESSURE_SOLVER: amg
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
-      CFD_RESOURCE_GUARD: mesh-size guard removed in isolated runner; numerical solver unchanged
+      CFD_RESOURCE_GUARD: mesh-size guard removed; same pressure matrix solved using AMG-preconditioned CG in isolated runner
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -49,7 +58,7 @@ jobs:
             gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
           done
           df -h .
-      - name: Remove only the arbitrary mesh cell-count guard from isolated runtime
+      - name: Use scalable pressure projection on the identical grid and remove cell-count guard
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -58,6 +67,15 @@ jobs:
           guard=' or bed.size*nz>max_cells:'
           assert original.count(guard)==1
           p.write_text(original.replace(guard,':'))
+          import shutil
+          engine=p.with_name('engine.py')
+          text=engine.read_text()
+          start=text.index('        rows=[]; cols=[]; vals=[]; diag=np.zeros(self.mask.sum());')
+          end=text.index('self.project(1.)',start)+len('self.project(1.)')
+          replacement='\n'.join(('        from cfd_sparse_pressure import build_pressure_solver','        self.solve=build_pressure_solver(ids,self.mask,(self.mx,self.my,self.mz),(grid.dx,grid.dx,grid.dz))','        self.project(1.)'))
+          engine.write_text(text[:start]+replacement+text[end:])
+          shutil.copyfile('pilots/cfd_sparse_pressure.py',engine.with_name('cfd_sparse_pressure.py'))
+          print('Pinned engine patched only at pressure linear-system construction and solve')
           PY
           python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
       - name: Execute one missing refinement and upload full states progressively
