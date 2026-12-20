@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeltaX · CFD dinámico</title><style>
 *{box-sizing:border-box}body{margin:0;background:#08121a;color:#dce9ee;font:13px system-ui;overflow:hidden}canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}header,aside,footer{position:absolute;background:#0b1722e8;border:1px solid #34505d;padding:10px;border-radius:6px;z-index:2}header{top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}header strong{color:#ffb451;font:700 15px monospace}header small{display:block;color:#a4b9c7}aside{top:80px;left:8px;max-width:190px;display:grid;gap:7px}aside label{display:flex;align-items:center;gap:5px}footer{bottom:8px;left:8px;right:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}button,select{background:#18303e;color:#edf5fa;border:1px solid #446575;padding:7px;border-radius:4px;font:inherit;cursor:pointer}input{accent-color:#ffb451}#time{min-width:80px;color:#ffb451;font:13px monospace}#seek{flex:1;min-width:70px}#note{font-size:11px;color:#b3c9d3;width:100%}#stats{margin-left:auto;font:12px monospace;color:#b4e6ed}#legend{position:absolute;right:12px;top:85px;background:#0b1722df;padding:9px;max-width:170px;font-size:11px;border:1px solid #34505d;z-index:2}#bar{height:7px;background:linear-gradient(90deg,#2567f0,#29dbdf,#73e44f,#ffde40,#ff452d);margin:5px 0}#error{color:#ffb451} @media(max-width:640px){header{gap:5px}header strong{font-size:12px}aside{top:92px;font-size:11px;max-width:136px;padding:6px}#legend{top:92px;width:105px}#stats{font-size:10px}footer{gap:4px;padding:6px}}
-</style></head><body><canvas id="view" aria-label="Visor tridimensional de flujos CFD animados"></canvas><header><div><strong>DELTAX / TERRITORIAL CFD</strong><small id="site"></small></div><span id="stats"></span><button id="reset">Restablecer vista</button></header><aside><b>CAPAS</b><label><input id="wind" type="checkbox" checked> Viento</label><label><input id="water" type="checkbox" checked> Agua simulada</label><label><input id="rain" type="checkbox" checked> Lluvia</label><label><input id="cover" type="checkbox" checked> Vegetación</label><label><input id="historic" type="checkbox"> Agua histórica</label><label>Altura AGL <select id="alt"><option value="all">Todas</option><option value="low">0–45 m</option><option value="high">45+ m</option></select></label><small id="error"></small></aside><div id="legend"><b>VELOCIDAD DEL VIENTO</b><div id="bar"></div><span id="range"></span><p>Agua: cian<br>Lluvia: azul claro</p><span id="waterNote"></span></div><footer><button id="play">Pausar</button><label>Velocidad <select id="speed"><option value="1" selected>1×</option><option value="5">5×</option><option value="15">15×</option><option value="30">30×</option></select></label><input id="seek" type="range" min="0" step=".05" value="0" aria-label="Tiempo de campo"><span id="time"></span><small>Arrastra: rotar · Shift: mover · rueda/pellizco: zoom</small><div id="note">Campos CFD archivados. Reproducción cíclica de 30 s, interpolación temporal y advección de partículas; agua con amplificación visual de velocidad indicada, lluvia a 5 m/s del modelo. No es pronóstico ni realidad aumentada.</div></footer>
+</style></head><body><canvas id="view" aria-label="Visor tridimensional de flujos CFD animados"></canvas><header><div><strong>DELTAX / TERRITORIAL CFD</strong><small id="site"></small></div><span id="stats"></span><button id="reset">Restablecer vista</button></header><aside><b>CAPAS</b><label><input id="wind" type="checkbox" checked> Viento</label><label><input id="water" type="checkbox" checked> Agua simulada</label><label><input id="rain" type="checkbox" checked> Lluvia</label><label><input id="cover" type="checkbox" checked> Vegetación</label><label><input id="historic" type="checkbox"> Agua histórica</label><label>Altura AGL <select id="alt"><option value="all">Todas</option><option value="low">0–45 m</option><option value="high">45+ m</option></select></label><small id="error"></small></aside><div id="legend"><b>VELOCIDAD DEL VIENTO</b><div id="bar"></div><span id="range"></span><p>Agua: cian<br>Lluvia: azul claro</p><span id="waterNote"></span></div><footer><button id="play">Pausar</button><label>Velocidad <select id="speed"><option value="1" selected>1×</option><option value="5">5×</option><option value="15">15×</option><option value="30">30×</option></select></label><button id="prev-frame" type="button" aria-label="Estado anterior">‹</button><button id="next-frame" type="button" aria-label="Estado siguiente">›</button><input id="seek" type="range" min="0" step="any" value="0" aria-label="Tiempo de campo"><span id="time"></span><small>Arrastra: rotar · Shift: mover · rueda/pellizco: zoom</small><div id="note">Campos CFD archivados. Reproducción cíclica de 30 s, interpolación temporal y advección de partículas; agua con amplificación visual de velocidad indicada, lluvia a 5 m/s del modelo. No es pronóstico ni realidad aumentada.</div></footer>
 <script id="data" type="application/json">__CFD_DATA__</script><script>
 "use strict";
 const D=JSON.parse(document.getElementById("data").textContent), $=id=>document.getElementById(id), c=$("view"),ctx=c.getContext("2d");
@@ -11,11 +11,32 @@ $("range").textContent="0 — "+D.maxWind.toFixed(2)+" m/s";
 const waterFactor=D.maxWater>0?Math.max(1,Math.min(100000, .35/D.maxWater)):1;
 $("waterNote").textContent=D.maxWater>0?"Agua: velocidad física máx. "+D.maxWater.toExponential(2)+" m/s; advección visual ×"+waterFactor.toFixed(0):"Sin corriente calculada";
 $("seek").max=end;let t=0,playing=true,yaw=-.58,pitch=.63,zoom=1,panX=0,panY=0,W=0,H=0,scale=1,last=performance.now(),count=0,advances=0;
-let frameIndex=0;const visitedFrames=new Set();const wind=[],water=[],rain=[],clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,k)=>a+(b-a)*k;
+const params=new URLSearchParams(location.search);
+let frameIndex=0;
+const requested=params.get("frame");
+if(requested!==null&&/^\d+$/.test(requested)){
+ const i=Number(requested);if(Number.isSafeInteger(i)&&i<D.frames.length){frameIndex=i;t=D.frames[i].t;playing=false}
+}
+if(params.get("paused")==="1")playing=false;
+$("play").textContent=playing?"Pausar":"Reproducir";
+const visitedFrames=new Set();const wind=[],water=[],rain=[],clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,k)=>a+(b-a)*k;
 let rng=19271;function rand(){rng=(1664525*rng+1013904223)>>>0;return rng/4294967296}
 function idx(x,y,z){const i=Math.floor(x/dx),j=Math.floor(y/dx),k=Math.floor(z/dz);return i>=0&&j>=0&&k>=0&&i<D.nx&&j<D.ny&&k<D.nz?k*N+j*D.nx+i:-1}
 function idx2(x,y){const i=Math.floor(x/dx),j=Math.floor(y/dx);return i>=0&&j>=0&&i<D.nx&&j<D.ny?j*D.nx+i:-1}
-const frameCache=new Map();let replayReady=false,replayError=null,seekEpoch=0,resetParticles=false;
+const frameCache=new Map();let replayReady=false,replayError=null,seekEpoch=0,resetParticles=false,lastDrawKey="",pendingSeek=null;
+function renderKey(){return JSON.stringify([t,frameIndex,W,H,yaw,pitch,zoom,panX,panY,...[...document.querySelectorAll("aside input,aside select")].map(e=>e.type==="checkbox"?e.checked:e.value)])}
+function afterDraw(){lastDrawKey=renderKey();if(t===D.frames[frameIndex].t)visitedFrames.add(frameIndex);count++;if(pendingSeek&&pendingSeek.index===frameIndex&&pendingSeek.time===t){const p=pendingSeek;pendingSeek=null;p.resolve({index:frameIndex,time:t,count,visitedFrames:visitedFrames.size})}}
+function exactFrame(i){
+ if(!replayReady)return Promise.reject(Error("CFD viewer is not ready"));
+ if(!Number.isSafeInteger(i)||i<0||i>=D.frames.length)return Promise.reject(Error("Invalid archived frame index"));
+ if(pendingSeek){pendingSeek.reject(Error("Superseded archived-frame request"));pendingSeek=null}
+ playing=false;$("play").textContent="Reproducir";frameIndex=i;t=D.frames[i].t;seekEpoch++;resetParticles=true;
+ return new Promise((resolve,reject)=>{pendingSeek={index:i,time:t,resolve,reject}})
+}
+window.cfdStepTo=exactFrame;
+function requestFrame(i){if(i<0||i>=D.frames.length)return;exactFrame(i).catch(e=>{if(!String(e).includes("Superseded"))playbackFailure(e)})}
+$("prev-frame").onclick=()=>requestFrame(frameIndex-1);
+$("next-frame").onclick=()=>requestFrame(frameIndex+1);
 function pairIndex(time){let i=0;while(i<D.frames.length-2&&D.frames[i+1].t<time)i++;return i}
 function pair(time){const i=pairIndex(time),a=D.streamed?frameCache.get(i):D.frames[i],b=D.streamed?frameCache.get(i+1):D.frames[i+1];if(!a||!b)throw Error("CFD frame not loaded");return [a,b,clamp((time-a.t)/(b.t-a.t),0,1)]}
 async function loadFrame(i){
@@ -45,7 +66,7 @@ async function ensurePair(time){
  for(const key of frameCache.keys())if(key<i-1||key>i+2)frameCache.delete(key);
  await Promise.all([loadFrame(i),loadFrame(i+1)]);
 }
-function playbackFailure(error){replayError=String(error);playing=false;$("error").textContent=replayError;console.error(error)}
+function playbackFailure(error){replayError=String(error);playing=false;if(pendingSeek){pendingSeek.reject(error);pendingSeek=null}$("error").textContent=replayError;console.error(error)}
 async function streamTick(now){
  try{
   const delta=clamp((now-last)/1000,0,.06);last=now;
@@ -57,6 +78,7 @@ async function streamTick(now){
    else t=target;
   }
   const selected=t;
+  if(!playing&&!resetParticles&&lastDrawKey===renderKey()){requestAnimationFrame(tick);return}
   await ensurePair(selected);
   if(epoch!==seekEpoch){requestAnimationFrame(tick);return}
   if(resetParticles){init();resetParticles=false}
@@ -64,12 +86,12 @@ async function streamTick(now){
   if(playing){
    for(const [arr,kind,n] of [[wind,"wind",750],[water,"water",260],[rain,"rain",420]]){update(arr,kind,f,Math.min(dt,Math.max(0,t-f[0].t)||dt));if(kind!=="wind")refill(arr,kind,f,n)}
   }
-  draw(f);if(t===D.frames[frameIndex].t)visitedFrames.add(frameIndex);count++;
+  draw(f);afterDraw();
   requestAnimationFrame(tick);
  }catch(e){playbackFailure(e)}
 }
 async function startReplay(){
- try{await ensurePair(t);init();replayReady=true;requestAnimationFrame(tick)}catch(e){playbackFailure(e)}
+ try{await ensurePair(t);init();draw(pair(t));afterDraw();replayReady=true;requestAnimationFrame(tick)}catch(e){playbackFailure(e)}
 }
 function scalar(f,key,i){return mix(f[0][key][i],f[1][key][i],f[2])}
 function windAt(p,f){const i=idx(p.x,p.y,p.z);if(i<0||!D.mask[i])return null;return [scalar(f,"wind",i),scalar(f,"wind",M+i),scalar(f,"wind",2*M+i)]}
@@ -89,8 +111,8 @@ function terrain(f){const faces=[];for(let j=0;j<D.ny-1;j++)for(let i=0;i<D.nx-1
 function visible(p){let i=idx2(p.x,p.y);if(i<0)return false;let z=p.z-D.bed[i],a=$("alt").value;return a==="all"||a==="low"&&z<45||a==="high"&&z>=45}
 function drawParticles(arr,kind){for(const p of arr){if(kind==="wind"&&!visible(p))continue;const points=p.trail.concat([p]);if(points.length<2)continue;ctx.strokeStyle=kind==="wind"?color(p.speed||0):kind==="water"?"#6cfbea":"#9acfff";ctx.globalAlpha=kind==="rain"?.67:.76;ctx.lineWidth=kind==="water"?1.9:kind==="rain"?1.1:1.4;ctx.beginPath();points.forEach((v,i)=>{const q=project(v.x,v.y,v.z);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.stroke();const q=project(p.x,p.y,p.z);ctx.globalAlpha=.95;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(q[0],q[1],kind==="wind"?1.7:1.25,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
 function draw(f){scale=Math.min(W*.68,H*.67)/span*zoom;ctx.fillStyle="#08121a";ctx.fillRect(0,0,W,H);terrain(f);if($("wind").checked)drawParticles(wind,"wind");if($("water").checked)drawParticles(water,"water");if($("rain").checked)drawParticles(rain,"rain");$("time").textContent=t.toFixed(1)+" / "+end+" s";$("seek").value=t;$("stats").textContent="AIRE "+wind.length+" · AGUA "+water.length+" · LLUVIA "+rain.length}
-function tick(now){if(D.streamed){streamTick(now);return}let delta=clamp((now-last)/1000,0,.06);last=now;if(playing){const dt=delta*Number($("speed").value);const target=t+dt;if(frameIndex===D.frames.length-1){frameIndex=0;t=0;init()}else if(target>=D.frames[frameIndex+1].t){frameIndex++;t=D.frames[frameIndex].t}else{t=target}const f=pair(t);for(const [arr,kind,n] of [[wind,"wind",750],[water,"water",260],[rain,"rain",420]]){update(arr,kind,f,Math.min(dt,Math.max(0,t-f[0].t)||dt));if(kind!=="wind")refill(arr,kind,f,n)}}draw(pair(t));if(t===D.frames[frameIndex].t)visitedFrames.add(frameIndex);count++;requestAnimationFrame(tick)}
-$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Pausar":"Reproducir"};$("seek").oninput=e=>{t=Number(e.target.value);frameIndex=0;while(frameIndex<D.frames.length-1&&D.frames[frameIndex+1].t<=t)frameIndex++;if(D.streamed){seekEpoch++;resetParticles=true}else init()};$("reset").onclick=()=>{yaw=-.58;pitch=.63;zoom=1;panX=panY=0};
+function tick(now){if(D.streamed){streamTick(now);return}if(!playing&&!resetParticles&&lastDrawKey===renderKey()){last=now;requestAnimationFrame(tick);return}if(resetParticles){init();resetParticles=false}let delta=clamp((now-last)/1000,0,.06);last=now;if(playing){const dt=delta*Number($("speed").value);const target=t+dt;if(frameIndex===D.frames.length-1){frameIndex=0;t=0;init()}else if(target>=D.frames[frameIndex+1].t){frameIndex++;t=D.frames[frameIndex].t}else{t=target}const f=pair(t);for(const [arr,kind,n] of [[wind,"wind",750],[water,"water",260],[rain,"rain",420]]){update(arr,kind,f,Math.min(dt,Math.max(0,t-f[0].t)||dt));if(kind!=="wind")refill(arr,kind,f,n)}}draw(pair(t));afterDraw();requestAnimationFrame(tick)}
+$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Pausar":"Reproducir"};$("seek").oninput=e=>{if(pendingSeek){pendingSeek.reject(Error("Superseded archived-frame request"));pendingSeek=null}t=Number(e.target.value);frameIndex=0;while(frameIndex<D.frames.length-1&&D.frames[frameIndex+1].t<=t)frameIndex++;if(D.streamed){seekEpoch++;resetParticles=true}else init()};$("reset").onclick=()=>{yaw=-.58;pitch=.63;zoom=1;panX=panY=0};
 let drag=null,pointers=new Map(),pinch=0;c.addEventListener("pointerdown",e=>{c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);drag={x:e.clientX,y:e.clientY,pan:e.shiftKey||e.button===2};if(pointers.size===2)pinch=distance()});function distance(){const a=[...pointers.values()];return a.length===2?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):0}
 c.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){const d=distance();if(pinch>0)zoom=clamp(zoom*d/pinch,.3,8);pinch=d;return}if(drag){const x=e.clientX-drag.x,y=e.clientY-drag.y;if(drag.pan){panX+=x;panY+=y}else{yaw+=x*.007;pitch=clamp(pitch+y*.005,.06,1.5)}drag.x=e.clientX;drag.y=e.clientY}});
 function up(e){pointers.delete(e.pointerId);drag=null;pinch=0}c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up);c.addEventListener("contextmenu",e=>e.preventDefault());c.addEventListener("wheel",e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.3,8)},{passive:false});
