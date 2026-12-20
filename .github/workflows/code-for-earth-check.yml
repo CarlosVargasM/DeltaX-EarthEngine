@@ -16,3 +16,21 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest test_copernicus_discovery -v
+  upstream-geobridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned public wheel (no credentials)
+        run: |
+          printf '%s\n' 'geobridge==0.1.16 --hash=sha256:0583a761748e1edf947804c11b3f0ea5057e43747a1ac302c3b393f4809f4e64' > /tmp/geobridge.lock
+          python -m pip install --only-binary=:all: 'PyYAML>=6.0,<7'
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r /tmp/geobridge.lock
+      - name: Verify actual catalogue discovery
+        run: |
+          python -m engine.copernicus_discovery temperature --service c3s > /tmp/catalog.json
+          python -c 'import json; x=json.load(open("/tmp/catalog.json")); assert x["status"]=="catalogue_only" and len(x["results"])>0; assert all(row["service"]=="C3S" for row in x["results"]); print("GeoBridge datasets:",len(x["results"]))'
