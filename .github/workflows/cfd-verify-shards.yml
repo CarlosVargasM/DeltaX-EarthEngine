@@ -1,0 +1,133 @@
+name: Verify every saved CFD state in independent blocks
+on:
+  push:
+    paths: ['.github/workflows/cfd-verify-shards.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        run: |
+          python - <<'PY'
+          import json,os
+          sites=[('PA-BIOMUSEO-01',17312452469,177),('PA-ANCON-01',17313140233,219),('PA-PNM-01',17313790264,222)]
+          matrix={'include':[dict(site=site,artifact=artifact,states=n,start=start,end=min(n,start+30)) for site,artifact,n in sites for start in range(0,n,30)]}
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('matrix='+json.dumps(matrix,separators=(',',':'))+'\n')
+          print('All',sum(n for _,_,n in sites),'states assigned to',len(matrix['include']),'independent blocks')
+          PY
+  draw:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT: ${{ matrix.artifact }}
+      SITE: ${{ matrix.site }}
+      STATES: ${{ matrix.states }}
+      FRAME_START: ${{ matrix.start }}
+      FRAME_END: ${{ matrix.end }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Extract only assigned archived states with overlap and CRC
+        run: |
+          set -euo pipefail
+          python -m pip install requests
+          python -u pilots/extract_saved_cfd_artifact.py
+          python - <<'PY'
+          from pathlib import Path
+          import json,os
+          from pilots.cfd_exact_seek_patch import upgrade
+          html=list(Path('saved').rglob('replay.html'))
+          assert len(html)==1
+          folder=html[0].parent
+          selection=json.loads((folder/'archive-selection.json').read_text())
+          assert selection['territory']==os.environ['SITE'] and selection['expected_frames']==int(os.environ['STATES']) and selection['dz_m']==3.75
+          first,last=int(os.environ['FRAME_START']),int(os.environ['FRAME_END'])
+          names={p.name for p in (folder/'replay_frames').glob('*.f64.gz')}
+          assert names=={f'frame_{i:06d}.f64.gz' for i in range(max(0,first-1),max(2,last))}
+          s=upgrade(html[0].read_text())
+          start=s.index('<script type="module">')+len('<script type="module">')
+          end=s.index('</script>',start)
+          source=Path('pilots/meteorology_ar_geometry.mjs').read_text()+'\n'+Path('pilots/panama_cfd_ar.mjs').read_text()
+          html[0].write_text(s[:start]+source+s[end:])
+          Path('archive-selection.json').write_text(json.dumps(selection,indent=2))
+          Path('expected-frames.txt').write_text(str(selection['expected_frames']))
+          Path('viewer-root.txt').write_text(str(folder))
+          Path('shard.json').write_text(json.dumps(dict(site=os.environ['SITE'],start=first,end=last,states=selection['expected_frames'])))
+          print('SAVED_VIEWER_BLOCK_READY',selection['territory'],first,last,flush=True)
+          PY
+      - name: Render every assigned archived timestamp in Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright
+          npx playwright install chromium
+          python -m http.server 8766 --bind 127.0.0.1 --directory "$(cat viewer-root.txt)" > replay-http.log 2>&1 &
+          SERVER=$!
+          trap 'kill $SERVER 2>/dev/null || true' EXIT
+          until curl -fsS http://127.0.0.1:8766/replay.html > /dev/null; do sleep 1; done
+          node pilots/test_cfd_all_frames.cjs http://127.0.0.1:8766/replay.html expected-frames.txt "$FRAME_START" "$FRAME_END" | tee browser-evidence.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfd-shard-${{ matrix.site }}-${{ matrix.start }}-${{ matrix.end }}
+          path: |
+            archive-selection.json
+            shard.json
+            frame-evidence.jsonl
+            browser-evidence.log
+            replay-http.log
+          if-no-files-found: warn
+  reconcile:
+    needs: [plan,draw]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cfd-shard-*
+          path: evidence
+      - name: Reconcile exact frame coverage without gaps or duplicates
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collections import Counter
+          expected={'PA-BIOMUSEO-01':177,'PA-ANCON-01':219,'PA-PNM-01':222}
+          evidence={s:Counter() for s in expected}
+          times={s:{} for s in expected}
+          for folder in Path('evidence').iterdir():
+              meta=folder/'shard.json';rows=folder/'frame-evidence.jsonl'
+              if not meta.exists() or not rows.exists():continue
+              shard=json.loads(meta.read_text());site=shard['site']
+              for line in rows.read_text().splitlines():
+                  r=json.loads(line);i=int(r['index'])
+                  assert shard['start']<=i<shard['end']
+                  evidence[site][i]+=1;times[site][i]=float(r['time_s'])
+          report={}
+          for site,n in expected.items():
+              missing=[i for i in range(n) if evidence[site][i]==0]
+              duplicates=[i for i,count in evidence[site].items() if count>1]
+              complete=not missing and not duplicates and len(evidence[site])==n
+              if complete:assert times[site][0]==0 and abs(times[site][n-1]-30)<1e-8 and all(times[site][i]<times[site][i+1] for i in range(n-1))
+              report[site]={'expected':n,'rendered':len(evidence[site]),'missing':missing,'duplicates':duplicates,'complete':complete}
+          Path('full-replay-coverage.json').write_text(json.dumps(report,indent=2))
+          print('CFD_FULL_REPLAY_COVERAGE',json.dumps(report))
+          assert all(r['complete'] for r in report.values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cfd-complete-replay-evidence
+          path: full-replay-coverage.json
+          if-no-files-found: warn
