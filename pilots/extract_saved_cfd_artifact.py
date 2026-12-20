@@ -70,7 +70,7 @@ if __name__=='__main__':
         selected=0
         for member in sorted(members,key=lambda f:f.header_offset):
             relative=Path(member.filename)
-            match=re.fullmatch(r'frame_(\\d+)\\.f64\\.gz',relative.name)
+            match=re.fullmatch('frame_([0-9]+)[.]f64[.]gz',relative.name)
             if bounds and match:
                 idx=int(match.group(1))
                 if not bounds[0]<=idx<bounds[1]:continue
