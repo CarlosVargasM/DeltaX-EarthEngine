@@ -1,0 +1,43 @@
+{
+  "country": "PA",
+  "territory": "DEMO-NOT-A-REAL-TERRITORY",
+  "kind": "synthetic",
+  "source": "https://example.org/fixture",
+  "as_of": "2026-12-20",
+  "sensor": "GFM",
+  "fraction_basis": "observation_frequency",
+  "dates": [
+    "2026-12-17",
+    "2026-12-18",
+    "2026-12-19"
+  ],
+  "cells": [
+    {
+      "id": "a",
+      "area_ha": 4,
+      "values": [
+        1,
+        0,
+        null
+      ]
+    },
+    {
+      "id": "b",
+      "area_ha": 6,
+      "values": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "c",
+      "area_ha": 2,
+      "values": [
+        1,
+        1,
+        1
+      ]
+    }
+  ]
+}

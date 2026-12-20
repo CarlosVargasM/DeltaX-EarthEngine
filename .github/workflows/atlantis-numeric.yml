@@ -1,0 +1,33 @@
+name: Atlantis original numeric aggregation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - engine/atlantis_numeric.py
+      - requirements-atlantis.txt
+      - test_atlantis_numeric.py
+      - tests/fixtures/atlantis-numeric.json
+      - .github/workflows/atlantis-numeric.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numeric dependencies only
+        run: |
+          python -m pip install numpy==2.2.6 loguru==0.7.3
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r requirements-atlantis.txt
+      - name: Run upstream aggregation and synthetic tests
+        run: |
+          python -m unittest test_atlantis_numeric -v
+          python -m engine.atlantis_numeric tests/fixtures/atlantis-numeric.json atlantis-numeric-output.json
+          cat atlantis-numeric-output.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlantis-numeric-synthetic
+          path: atlantis-numeric-output.json
