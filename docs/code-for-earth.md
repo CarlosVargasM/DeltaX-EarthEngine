@@ -1,5 +1,5 @@
 # Code for Earth: GeoBridge
-Adaptador opcional de descubrimiento, sin descarga de imágenes ni datos. MIT; dependencia PyPI 0.1.16 (alfa); API contrastada con código GitHub, ejecución local verificada con doble de prueba, no con paquete instalado.
+Adaptador opcional de descubrimiento, sin descarga de imágenes ni datos. MIT; dependencia PyPI 0.1.16 (alfa); API contrastada con código GitHub, ejecución local con doble de prueba y ejecución real en GitHub Actions con la rueda PyPI 0.1.16 verificada por SHA-256; 44 resultados para temperature en C3S. [Evidencia CI](https://github.com/CarlosVargasM/DeltaX-EarthEngine/actions/runs/50645475138).
 
 `python -m unittest test_copernicus_discovery -v`
 
