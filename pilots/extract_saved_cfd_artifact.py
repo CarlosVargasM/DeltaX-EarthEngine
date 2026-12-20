@@ -58,11 +58,29 @@ if __name__=='__main__':
         return r.headers['Location']
     with RemoteZip(get_url) as remote,zipfile.ZipFile(remote) as archive:
         members=archive.infolist()
+        first=os.environ.get('FRAME_START');last=os.environ.get('FRAME_END')
+        bounds=None
+        if first is not None or last is not None:
+            assert first is not None and last is not None
+            first,last=int(first),int(last)
+            assert 0<=first<last
+            # Exact t[i] pairs with the preceding state (frame 0 requires 1).
+            # Retain a one-state overlap; never truncate the registered data.
+            bounds=(max(0,first-1),max(2,last))
+        selected=0
         for member in sorted(members,key=lambda f:f.header_offset):
             relative=Path(member.filename)
+            match=re.fullmatch(r'frame_(\\d+)\\.f64\\.gz',relative.name)
+            if bounds and match:
+                idx=int(match.group(1))
+                if not bounds[0]<=idx<bounds[1]:continue
+                selected+=1
             assert not relative.is_absolute() and '..' not in relative.parts
             dst=Path('saved')/relative
             if member.is_dir():dst.mkdir(parents=True,exist_ok=True);continue
             dst.parent.mkdir(parents=True,exist_ok=True)
             with archive.open(member) as src,dst.open('wb') as out:shutil.copyfileobj(src,out,4*1024*1024)
             print('ZIP_MEMBER_VERIFIED',member.filename,member.file_size,flush=True)
+        if bounds:
+            assert selected==bounds[1]-bounds[0], (selected,bounds)
+            print('SAVED_FRAME_RANGE_VERIFIED',bounds,selected,flush=True)
