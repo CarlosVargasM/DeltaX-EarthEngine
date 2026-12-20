@@ -1,0 +1,27 @@
+name: ClimateSET public CDS catalogue check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - engine/climateset_catalogue.py
+      - test_climateset_catalogue.py
+      - .github/workflows/climateset-catalogue.yml
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest test_climateset_catalogue -v
+      - name: Query documented public CDS catalogue (metadata only)
+        run: |
+          python -m engine.climateset_catalogue > climateset-catalogue-status.json
+          cat climateset-catalogue-status.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: climateset-catalogue-status
+          path: climateset-catalogue-status.json
