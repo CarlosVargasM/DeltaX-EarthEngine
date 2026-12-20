@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Extract only assigned archived states with overlap and CRC
+      - name: Extract indexed frame range with adjacent state and CRC
         run: |
           set -euo pipefail
           python -m pip install requests
