@@ -1,0 +1,150 @@
+{
+  "run": 51682305696,
+  "period": [
+    "2026-12-01",
+    "2026-12-23"
+  ],
+  "territories": [
+    {
+      "territory": "SV-01",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-02",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-03",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-04",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-05",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-06",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-07",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-08",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-09",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-10",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-11",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-12",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-13",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-14",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-15",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-16",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-17",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-18",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-19",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-20",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-21",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-22",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-23",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-24",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "SV-25",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "PA-ANCON-01",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "PA-BIOMUSEO-01",
+      "product": "ATL03",
+      "candidate_granules": 0
+    },
+    {
+      "territory": "PA-PNM-01",
+      "product": "ATL03",
+      "candidate_granules": 0
+    }
+  ],
+  "granules": {}
+}
