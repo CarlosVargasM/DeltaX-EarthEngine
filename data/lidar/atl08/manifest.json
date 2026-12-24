@@ -1,0 +1,33 @@
+{
+  "product": "ATL08_V7",
+  "countries": {
+    "PA": {
+      "sha256": "656cc14df8c1c33410c4ab2869c7a31168ec6f24e522dd4b425bca869c153aa0",
+      "bytes": 73728,
+      "samples": 0,
+      "windows": [
+        [
+          "ATL08_V7",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ]
+      ]
+    },
+    "SV": {
+      "sha256": "daf8fd1369d49c00f2f78d7ff972f30545131868fa0f1eb19f8d56bce9dee2bb",
+      "bytes": 2949120,
+      "samples": 0,
+      "windows": [
+        [
+          "ATL08_V7",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ]
+      ]
+    }
+  }
+}
