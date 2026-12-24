@@ -1,0 +1,59 @@
+name: Archive additional LiDAR SQL
+on:
+  push:
+    paths:
+      - .github/workflows/lidar-additional-archive.yml
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Additional LiDAR incremental"]
+    types: [completed]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: additional-lidar-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Recover and verify SQL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || '51683137805' }}
+        run: |
+          mkdir -p data/lidar/additional
+          for country in PA SV; do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq ".artifacts[] | select(.name==\"additional-lidar-$country\" and .expired==false) | .id")
+            test -n "$id"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$country.zip"
+            unzip -o "$country.zip" -d data/lidar/additional
+          done
+          python - <<'PY'
+          import sqlite3, pathlib, hashlib, json, os
+          root=pathlib.Path("data/lidar/additional")
+          manifest={"run_id":os.environ["RUN_ID"],"countries":{}}
+          for country,n in [("PA",3),("SV",25)]:
+              p=root/f"{country}-additional-lidar.sqlite"
+              with sqlite3.connect(p.resolve().as_uri()+"?mode=ro",uri=True) as db:
+                  assert db.execute("pragma integrity_check").fetchone()==("ok",)
+                  assert db.execute("select count(*) from scope").fetchone()==(n,)
+                  windows=db.execute("select * from search_window").fetchall()
+                  assert len({w[0] for w in windows})==4
+                  assert all(w[4] in ("complete","no_acquisitions") for w in windows)
+                  manifest["countries"][country]={"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"bytes":p.stat().st_size,"samples":db.execute("select count(*) from sample").fetchone()[0],"windows":windows}
+          (root/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          PY
+      - name: Preserve verified snapshot
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -f data/lidar/additional/
+          git diff --cached --quiet && exit 0
+          git commit -m "Archive verified additional LiDAR SQL"
+          git pull --rebase origin main
+          git push origin main
