@@ -1,0 +1,30 @@
+name: GEDI NASA coverage
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - pilots/gedi_nasa_coverage.py
+      - .github/workflows/gedi-nasa-coverage.yml
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [SV, PA]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthaccess earthengine-api==1.7.55 numpy shapely pyproj affine
+      - run: python -u pilots/gedi_nasa_coverage.py --country ${{ matrix.country }}
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
