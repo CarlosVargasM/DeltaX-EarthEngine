@@ -35,6 +35,10 @@ jobs:
           COUNTRY: ${{ matrix.country }}
         run: |
           mkdir -p data
+          if [ -f "data/lidar/additional/$COUNTRY-additional-lidar.sqlite" ]; then
+            cp "data/lidar/additional/$COUNTRY-additional-lidar.sqlite" "data/$COUNTRY-additional-lidar.sqlite"
+            exit 0
+          fi
           ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="additional-lidar-$COUNTRY" --paginate --jq '.artifacts[] | select(.expired==false) | [.id,.created_at] | @tsv' | sort -k2,2r | head -1 | cut -f1)
           if [ -n "$ID" ]; then
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior.zip
