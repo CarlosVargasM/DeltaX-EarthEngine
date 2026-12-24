@@ -1,0 +1,31 @@
+name: Historical LiDAR validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - pilots/lidar_historical_validation.py
+      - .github/workflows/lidar-historical-validation.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthaccess h5py numpy shapely pyproj affine earthengine-api==1.7.55
+      - run: mkdir -p validation && python -u pilots/lidar_historical_validation.py
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-lidar-validation
+          path: validation/*.sqlite
