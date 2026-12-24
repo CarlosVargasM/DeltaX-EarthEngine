@@ -1,0 +1,39 @@
+name: ATL08 existing SQL audit
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/atl08-existing-sql-audit.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Recover exact verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for pair in PA:17805209673 SV:17805758427; do
+            country=${pair%:*}
+            id=${pair#*:}
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$country.zip"
+            unzip -q "$country.zip" -d "$country"
+          done
+      - name: Inspect original databases read-only
+        run: |
+          python - <<'PY'
+          import sqlite3,pathlib,json,hashlib
+          for country in ("PA","SV"):
+              files=list(pathlib.Path(country).rglob("*.sqlite"))
+              assert len(files)==1,files
+              p=files[0]
+              with sqlite3.connect(p.resolve().as_uri()+"?mode=ro",uri=True) as db:
+                  integrity=db.execute("PRAGMA integrity_check").fetchone()[0]
+                  assert integrity=="ok",integrity
+                  tables={}
+                  for name,ddl in db.execute("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
+                      q='"'+name.replace('"','""')+'"'
+                      tables[name]={"rows":db.execute("SELECT count(*) FROM "+q).fetchone()[0],"schema":ddl}
+                  print(json.dumps({"country":country,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"integrity":integrity,"tables":tables}))
+          PY
