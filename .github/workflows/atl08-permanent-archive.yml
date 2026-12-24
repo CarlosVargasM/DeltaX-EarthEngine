@@ -4,9 +4,16 @@ on:
     paths:
       - .github/workflows/atl08-permanent-archive.yml
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Descarga satelital incremental - 28 territorios']
+    types: [completed]
+    branches: [main]
 permissions:
   contents: write
   actions: read
+concurrency:
+  group: atl08-permanent-archive
+  cancel-in-progress: false
 jobs:
   archive:
     runs-on: ubuntu-24.04
@@ -16,25 +23,31 @@ jobs:
           ref: main
       - env:
           GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || '' }}
         run: |
           mkdir -p data/lidar/atl08
           for pair in PA:17805209673 SV:17805758427; do
             country=${pair%:*}
             id=${pair#*:}
+            if [ -n "$RUN_ID" ]; then
+              id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --paginate --jq ".artifacts[] | select(.name==\"territorial-dec01-18-$country-ATL08_V7\" and .expired==false) | .id" | head -1)
+              test -n "$id"
+            fi
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$country.zip"
             unzip -o "$country.zip" -d data/lidar/atl08
           done
           python - <<'PY'
-          import sqlite3, pathlib, hashlib, json
+          import sqlite3, pathlib, hashlib, json, os
           root=pathlib.Path("data/lidar/atl08")
           manifest={"product":"ATL08_V7","countries":{}}
           for country,n,expected in [("PA",3,"656cc14df8c1c33410c4ab2869c7a31168ec6f24e522dd4b425bca869c153aa0"),("SV",25,"daf8fd1369d49c00f2f78d7ff972f30545131868fa0f1eb19f8d56bce9dee2bb")]:
               p=root/f"{country}-ATL08_V7.sqlite"
               sha=hashlib.sha256(p.read_bytes()).hexdigest()
-              assert sha==expected
+              if not os.environ.get('RUN_ID'): assert sha==expected
               with sqlite3.connect(p.resolve().as_uri()+"?mode=ro",uri=True) as db:
                   assert db.execute("pragma integrity_check").fetchone()==("ok",)
                   assert db.execute("select count(*) from scope").fetchone()==(n,)
+                  assert not db.execute("select 1 from granule where status='error' limit 1").fetchone()
                   manifest["countries"][country]={"sha256":sha,"bytes":p.stat().st_size,"samples":db.execute("select count(*) from sample").fetchone()[0],"windows":db.execute("select * from search_window").fetchall()}
           (root/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
           PY
