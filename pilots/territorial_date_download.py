@@ -1,4 +1,6 @@
 """Territorial date-window adapter; preserve the existing numerical engine and SQL schema."""
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 import argparse, base64, gzip, hashlib, json, sqlite3
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,7 +33,12 @@ def main():
     p.add_argument("--source", choices=[s[0] for s in engine.SOURCES if s[1] == "C"], required=True)
     p.add_argument("--master-dir", default="mrv/engine")
     p.add_argument("--output", required=True)
+    p.add_argument("--start", default="2026-12-01")
+    p.add_argument("--end", default=datetime.now(ZoneInfo("America/Santiago")).date().isoformat(), help="Exclusive end date")
     a = p.parse_args()
+    today = datetime.now(ZoneInfo("America/Santiago")).date()
+    if not date(2026,12,1) <= date.fromisoformat(a.start) < date.fromisoformat(a.end) <= today:
+        p.error("Invalid authorized date window")
     geoms = territories(a.country, a.master_dir)
     if Path(a.output).exists():
         with sqlite3.connect(a.output) as db:
@@ -40,7 +47,7 @@ def main():
                 assert tid in geoms and shape(json.loads(raw)).equals(geoms[tid]), tid
     print("AUTHORIZED_TERRITORIES", sorted(geoms), flush=True)
     engine.geometry = lambda: geoms
-    engine.run(SimpleNamespace(source=a.source, start="2026-12-01", end="2026-12-19", output=a.output))
+    engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output))
 
 if __name__ == "__main__":
     main()

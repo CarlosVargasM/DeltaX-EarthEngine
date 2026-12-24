@@ -1,4 +1,4 @@
-name: Descarga satelital 01-18 diciembre 2026 - 28 territorios
+name: Descarga satelital incremental - 28 territorios
 on:
   workflow_dispatch:
   push:
@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p data prior
           NAME="territorial-dec01-18-$COUNTRY-$SOURCE"
-          RUN=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.workflow_run.id,.created_at] | @tsv' | sort -k2,2r | awk -v current="$GITHUB_RUN_ID" '$1!=current {print $1; exit}')
+          RUN=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.workflow_run.id,.created_at] | @tsv' | sort -k2,2r | head -1 | cut -f1)
           if [ -n "$RUN" ]; then
             gh run download "$RUN" --name "$NAME" --dir prior
             cp "prior/$COUNTRY-$SOURCE.sqlite" "data/$COUNTRY-$SOURCE.sqlite"
@@ -54,13 +54,14 @@ jobs:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
-      - name: Download original observations from 1 to 18 December inclusive
+      - name: Download missing observations through yesterday in Chile
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
-          python -u pilots/territorial_date_download.py --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
+          END=$(TZ=America/Santiago date +%F)
+          python -u pilots/territorial_date_download.py --start 2026-12-01 --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -88,6 +89,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install earthengine-api==1.7.55 earthaccess h5py numpy shapely rasterio requests pyproj affine
+      - name: Restore existing LiDAR SQL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNTRY: ${{ matrix.country }}
+        run: |
+          mkdir -p data prior
+          NAME="territorial-dec01-18-$COUNTRY-ATL08_V7"
+          RUN=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.workflow_run.id,.created_at] | @tsv' | sort -k2,2r | head -1 | cut -f1)
+          if [ -n "$RUN" ]; then
+            gh run download "$RUN" --name "$NAME" --dir prior
+            cp "prior/$COUNTRY-ATL08_V7.sqlite" "data/$COUNTRY-ATL08_V7.sqlite"
+          fi
       - name: Discover native ATL08 V7 and acquire available original observations
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
@@ -99,6 +112,8 @@ jobs:
           mkdir -p data
           python - <<'PY'
           import os,json
+          from datetime import datetime,timedelta
+          from zoneinfo import ZoneInfo
           from pathlib import Path
           from types import SimpleNamespace
           from shapely.geometry import mapping
@@ -109,7 +124,7 @@ jobs:
           lidar.IDS=set(geoms)
           scope=Path("data/scope.geojson")
           scope.write_text(json.dumps({"type":"FeatureCollection","features":[{"type":"Feature","geometry":mapping(g),"properties":{"territory_id_proposed":k}} for k,g in sorted(geoms.items())]}))
-          lidar.run(SimpleNamespace(start="2026-12-01",end="2026-12-18",product="ATL08_V7",scope=str(scope),output=f"data/{country}-ATL08_V7.sqlite",mrv_engine="mrv/engine",clip_window=True,originals="lidar-originals"))
+          lidar.run(SimpleNamespace(start="2026-12-01",end=(datetime.now(ZoneInfo("America/Santiago")).date()-timedelta(days=1)).isoformat(),product="ATL08_V7",scope=str(scope),output=f"data/{country}-ATL08_V7.sqlite",mrv_engine="mrv/engine",clip_window=True,originals="lidar-originals"))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
