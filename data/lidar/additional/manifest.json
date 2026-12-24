@@ -1,0 +1,75 @@
+{
+  "run_id": "51683137805",
+  "countries": {
+    "PA": {
+      "sha256": "39cf339ba8edce4c161540fb551283c450aded53ec64cb6019604e452551d62a",
+      "bytes": 77824,
+      "samples": 0,
+      "windows": [
+        [
+          "ATL03",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI02_A",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI02_B",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI04_A",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ]
+      ]
+    },
+    "SV": {
+      "sha256": "bf7207ba7ae61170de2e8865ff8ec11e7a768a64b86aeb304c06322d953faf0d",
+      "bytes": 2949120,
+      "samples": 0,
+      "windows": [
+        [
+          "ATL03",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI02_A",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI02_B",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI04_A",
+          "2026-12-01",
+          "2026-12-23",
+          0,
+          "no_acquisitions"
+        ]
+      ]
+    }
+  }
+}
