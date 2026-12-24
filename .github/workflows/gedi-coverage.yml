@@ -1,0 +1,36 @@
+name: GEDI territorial coverage
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - pilots/gedi_coverage.py
+      - .github/workflows/gedi-coverage.yml
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [SV, PA]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - run: python -u pilots/gedi_coverage.py --country ${{ matrix.country }}
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
