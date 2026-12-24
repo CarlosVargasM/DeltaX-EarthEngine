@@ -1,0 +1,47 @@
+name: ATL08 permanent archive
+on:
+  push:
+    paths:
+      - .github/workflows/atl08-permanent-archive.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data/lidar/atl08
+          for pair in PA:17805209673 SV:17805758427; do
+            country=${pair%:*}
+            id=${pair#*:}
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$country.zip"
+            unzip -o "$country.zip" -d data/lidar/atl08
+          done
+          python - <<'PY'
+          import sqlite3, pathlib, hashlib, json
+          root=pathlib.Path("data/lidar/atl08")
+          manifest={"product":"ATL08_V7","countries":{}}
+          for country,n,expected in [("PA",3,"656cc14df8c1c33410c4ab2869c7a31168ec6f24e522dd4b425bca869c153aa0"),("SV",25,"daf8fd1369d49c00f2f78d7ff972f30545131868fa0f1eb19f8d56bce9dee2bb")]:
+              p=root/f"{country}-ATL08_V7.sqlite"
+              sha=hashlib.sha256(p.read_bytes()).hexdigest()
+              assert sha==expected
+              with sqlite3.connect(p.resolve().as_uri()+"?mode=ro",uri=True) as db:
+                  assert db.execute("pragma integrity_check").fetchone()==("ok",)
+                  assert db.execute("select count(*) from scope").fetchone()==(n,)
+                  manifest["countries"][country]={"sha256":sha,"bytes":p.stat().st_size,"samples":db.execute("select count(*) from sample").fetchone()[0],"windows":db.execute("select * from search_window").fetchall()}
+          (root/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -f data/lidar/atl08/
+          git diff --cached --quiet && exit 0
+          git commit -m "Preserve audited ATL08 native SQL"
+          git pull --rebase origin main
+          git push origin main
