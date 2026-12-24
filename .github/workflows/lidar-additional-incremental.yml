@@ -1,0 +1,51 @@
+name: Additional LiDAR incremental
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - pilots/lidar_additional_incremental.py
+      - .github/workflows/lidar-additional-incremental.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: additional-lidar-incremental
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [SV, PA]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
+          path: mrv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthaccess h5py numpy shapely pyproj affine earthengine-api==1.7.55
+      - name: Restore prior SQL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNTRY: ${{ matrix.country }}
+        run: |
+          mkdir -p data
+          ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="additional-lidar-$COUNTRY" --paginate --jq '.artifacts[] | select(.expired==false) | [.id,.created_at] | @tsv' | sort -k2,2r | head -1 | cut -f1)
+          if [ -n "$ID" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior.zip
+            unzip -q prior.zip -d data
+          fi
+      - run: python -u pilots/lidar_additional_incremental.py --country ${{ matrix.country }} --output data/${{ matrix.country }}-additional-lidar.sqlite
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: additional-lidar-${{ matrix.country }}
+          path: data/${{ matrix.country }}-additional-lidar.sqlite
+          if-no-files-found: error
