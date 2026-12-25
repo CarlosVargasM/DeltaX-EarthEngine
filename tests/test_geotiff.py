@@ -10,8 +10,8 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(p["fileFormat"],"GEO_TIFF")
         self.assertEqual(p["grid"]["crsCode"],"EPSG:32616")
     def test_size(self):
-        with self.assertRaises(ValueError):
-            options(D,I,(-90,13,-89,14),["B4"],1)
+        p=options(D,I,(-90,13,-89,14),["B4"],1)
+        self.assertGreater(p["grid"]["dimensions"]["width"],10000)
     def test_invalid(self):
         for image,bands,scale in [("other/id",["B4"],10),(I,[],10),(I,["B4"],0)]:
             with self.assertRaises(ValueError):
