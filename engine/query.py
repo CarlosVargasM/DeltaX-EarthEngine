@@ -6,7 +6,7 @@ import os
 import re
 from datetime import date, timedelta, datetime, timezone
 
-def validate(dataset, bounds, start, end, limit=50):
+def validate(dataset, bounds, start, end, limit=None):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+", dataset) or dataset.startswith(("users/", "projects/")) or any(p in (".", "..") for p in dataset.split("/")):
         raise ValueError("Use a public catalog collection ID")
     if len(bounds) != 4 or not all(math.isfinite(x) for x in bounds):
@@ -15,10 +15,10 @@ def validate(dataset, bounds, start, end, limit=50):
     if not (-180 <= w < e <= 180 and -90 <= s < n <= 90 and e-w < 180):
         raise ValueError("Invalid bounds; antimeridian crossing not supported")
     a,b = date.fromisoformat(start),date.fromisoformat(end)
-    if a > b or (b-a).days > 366:
-        raise ValueError("Select a period of at most 367 inclusive days")
-    if not isinstance(limit,int) or not 1 <= limit <= 100:
-        raise ValueError("Limit must be 1 to 100")
+    if a > b:
+        raise ValueError("Invalid date order")
+    if limit is not None and (not isinstance(limit,int) or limit < 1):
+        raise ValueError("Explicit limit must be positive")
     return a.isoformat(),(b+timedelta(days=1)).isoformat()
 
 def initialize(project):
@@ -32,14 +32,19 @@ def initialize(project):
     ee.Initialize(credentials=credentials, project=project)
     return ee
 
-def search(ee, dataset, bounds, start, end, limit=50):
+def search(ee, dataset, bounds, start, end, limit=None):
     first,last = validate(dataset,bounds,start,end,limit)
     region = ee.Geometry.Rectangle(list(bounds), proj="EPSG:4326", geodesic=False)
     collection = ee.ImageCollection(dataset).filterBounds(region).filterDate(first,last)
     total = collection.size().getInfo()
     observations = []
     if total:
-        items = collection.sort("system:time_start",False).limit(limit).getInfo().get("features",[])
+        ordered = collection.sort("system:time_start",False)
+        if limit is not None and limit <= 100:
+            items = ordered.limit(limit).getInfo().get("features",[])
+        else:
+            count = total if limit is None else min(total,limit)
+            items = (item for offset in range(0,count,100) for item in ordered.toList(min(100,count-offset),offset).getInfo())
         for item in items:
             p = item.get("properties",{})
             stamp = p.get("system:time_start")
@@ -58,7 +63,7 @@ def main():
     p.add_argument("--bounds",nargs=4,type=float,required=True)
     p.add_argument("--start",required=True)
     p.add_argument("--end",required=True)
-    p.add_argument("--limit",type=int,default=50)
+    p.add_argument("--limit",type=int,default=None)
     args=p.parse_args()
     validate(args.dataset,args.bounds,args.start,args.end,args.limit)
     result=search(initialize(os.environ.get("GEE_PROJECT_ID")),args.dataset,args.bounds,args.start,args.end,args.limit)
