@@ -10,7 +10,6 @@ def main():
     if set(p)!={"dataset","bounds","start","end","limit"}:raise ValueError("Unexpected query keys")
     dataset,bounds,start,end,limit=(p[k] for k in ("dataset","bounds","start","end","limit"))
     validate(dataset,bounds,start,end,limit)
-    if bounds[2]-bounds[0]>1 or bounds[3]-bounds[1]>1:raise ValueError("Public demo region limited to one degree per side")
     ee=initialize(os.environ["GEE_PROJECT_ID"])
     report=search(ee,dataset,bounds,start,end,limit)
     report["monthly"]=counts(ee,dataset,bounds,start,end)
