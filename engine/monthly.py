@@ -4,7 +4,7 @@ from engine.query import validate
 
 def windows(start,end):
     a,b=date.fromisoformat(start),date.fromisoformat(end)
-    if a>b or (b-a).days>396: raise ValueError("Select at most 397 inclusive days")
+    if a>b: raise ValueError("Invalid date order")
     from datetime import timedelta
     exclusive=b+timedelta(days=1)
     while a<exclusive:
