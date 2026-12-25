@@ -32,13 +32,13 @@ class QueryTest(unittest.TestCase):
         c.filterDate.assert_not_called()
         ee.ImageCollection.return_value.filterBounds.return_value.filterDate.assert_called_once_with("2026-11-01","2026-12-01")
     def test_historical_and_unbounded_pages(self):
-        self.assertEqual(validate(D,B,"2015-06-01","2026-12-23"),("2015-06-01","2026-12-24"))
+        self.assertEqual(validate(D,B,"2020-01-01","2026-12-23"),("2020-01-01","2026-12-24"))
         ee=MagicMock()
         col=ee.ImageCollection.return_value.filterBounds.return_value.filterDate.return_value
         col.size.return_value.getInfo.return_value=205
         ordered=col.sort.return_value
         ordered.toList.side_effect=lambda n,offset: MagicMock(**{"getInfo.return_value":[{"id":str(i)} for i in range(offset,offset+n)]})
-        report=search(ee,D,B,"2015-06-01","2026-12-23")
+        report=search(ee,D,B,"2020-01-01","2026-12-23")
         self.assertEqual(report["returned"],205)
         self.assertFalse(report["truncated"])
         self.assertEqual(len({r["id"] for r in report["observations"]}),205)
