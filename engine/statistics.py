@@ -22,32 +22,37 @@ def summarize(ee, dataset, image_id, bounds, bands, scale):
     for band in bands:
         selected=image.select([band])
         projection=selected.projection()
-        # Partition in the same projected pixel grid used by reduceRegion.
-        # Pixel-centre membership in half-open index ranges prevents duplicates.
+        # Obtain projected geometry bounds without scanning pixels.
         target=projection.atScale(scale)
+        a,b,c,d,e,g=target.getInfo()["transform"]
+        from affine import Affine
+        inv=~Affine(a,b,c,d,e,g)
+        ring=region.transform(target,scale/10).bounds(scale/10,target).coordinates().getInfo()[0]
+        indices=[inv*(px,py) for px,py in ring]
+        x0=math.floor(min(x for x,y in indices))-1
+        x1=math.ceil(max(x for x,y in indices))+1
+        y0=math.floor(min(y for x,y in indices))-1
+        y1=math.ceil(max(y for x,y in indices))+1
         coords=ee.Image.pixelCoordinates(target)
-        ranges=coords.reduceRegion(reducer=ee.Reducer.minMax(),geometry=region,
-            crs=target,bestEffort=False,maxPixels=10**13,tileScale=4).getInfo()
-        if ranges.get("x_min") is None:
-            values={}
-        else:
-            x0,x1=int(ranges["x_min"]),int(ranges["x_max"])
-            y0,y1=int(ranges["y_min"]),int(ranges["y_max"])
-            count=0
-            weighted=0.0
-            low=high=None
-            for y in range(y0,y1+1,1000):
-                for x in range(x0,x1+1,1000):
-                    mask=coords.select("x").gte(x).And(coords.select("x").lt(x+1000)).And(coords.select("y").gte(y)).And(coords.select("y").lt(y+1000))
-                    part=selected.updateMask(mask).reduceRegion(reducer=reducer,geometry=region,
-                        crs=target,bestEffort=False,maxPixels=10**13,tileScale=4).getInfo()
-                    n=part.get(band+"_count") or 0
-                    if n:
-                        count+=n
-                        weighted+=part[band+"_mean"]*n
-                        low=part[band+"_min"] if low is None else min(low,part[band+"_min"])
-                        high=part[band+"_max"] if high is None else max(high,part[band+"_max"])
-            values={band+"_count":count,band+"_mean":weighted/count if count else None,band+"_min":low,band+"_max":high}
+        affine=~inv
+        count=0
+        weighted=0.0
+        low=high=None
+        for y in range(y0,y1,1000):
+            for x in range(x0,x1,1000):
+                corners=[affine*(i,j) for i,j in ((x,y),(x+1000,y),(x+1000,y+1000),(x,y+1000),(x,y))]
+                tile=ee.Geometry.Polygon([corners],target,False)
+                area=region.intersection(tile,scale/10,target)
+                mask=coords.select("x").gte(x).And(coords.select("x").lt(x+1000)).And(coords.select("y").gte(y)).And(coords.select("y").lt(y+1000))
+                part=selected.updateMask(mask).reduceRegion(reducer=reducer,geometry=area,
+                    crs=target,bestEffort=False,maxPixels=2000000,tileScale=4).getInfo()
+                n=part.get(band+"_count") or 0
+                if n:
+                    count+=n
+                    weighted+=part[band+"_mean"]*n
+                    low=part[band+"_min"] if low is None else min(low,part[band+"_min"])
+                    high=part[band+"_max"] if high is None else max(high,part[band+"_max"])
+        values={band+"_count":count,band+"_mean":weighted/count if count else None,band+"_min":low,band+"_max":high}
         rows.append({"band":band,"min":values.get(band+"_min"),"max":values.get(band+"_max"),
                      "mean":values.get(band+"_mean"),"count":values.get(band+"_count",0)})
     return {"dataset":dataset,"image":image_id,"bounds_wgs84":list(bounds),"scale_m":scale,
