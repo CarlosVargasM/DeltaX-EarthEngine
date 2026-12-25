@@ -33,8 +33,6 @@ def datasets(provider, fetch=load):
         url = pending.pop()
         if url in seen:
             continue
-        if len(seen) >= 2000:
-            raise RuntimeError("Traversal limit reached; catalog not complete")
         seen.add(url)
         doc = fetch(url)
         if doc.get("gee:type"):
