@@ -11,9 +11,9 @@ st.caption("Relieve SRTM y observaciones LiDAR GEDI independientes")
 with st.form("terrain"):
     cols=st.columns(4)
     bounds=[c.number_input(label,value=None,format="%.6f") for c,label in zip(cols,["Oeste","Sur","Este","Norte"])]
-    n=st.slider("Muestras por lado",8,40,25)
-    start=st.date_input("Inicio GEDI",date(2025,1,1))
-    end=st.date_input("Fin GEDI",date(2025,12,31))
+    n=st.number_input("Muestras por lado",min_value=1,value=25,step=1)
+    start=st.date_input("Inicio GEDI",date(2020,1,1))
+    end=st.date_input("Fin GEDI",date.today())
     mode=st.radio("Datos",["Relieve","LiDAR"],horizontal=True)
     run=st.form_submit_button("Consultar Google Earth Engine")
 if run:
@@ -40,7 +40,7 @@ if "result_3d" in st.session_state:
     else:
         st.caption("GEDI RH98: altura relativa del retorno LiDAR, no altitud absoluta ni altura certificada de árboles.")
         st.write(r["scene"] or "Sin mes disponible")
-        st.metric("Celdas LiDAR muestreadas",len(r["points"]))
+        st.metric("Celdas LiDAR recuperadas",len(r["points"]))
         if r["points"]:
             p=r["points"]
             fig=go.Figure(go.Scatter3d(x=[a["lon"] for a in p],y=[a["lat"] for a in p],z=[a["rh98_m"] for a in p],mode="markers",marker={"size":4,"color":[a["rh98_m"] for a in p],"colorscale":"Viridis","colorbar":{"title":"RH98 m"}}))
