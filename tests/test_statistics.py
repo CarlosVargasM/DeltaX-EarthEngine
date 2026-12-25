@@ -14,7 +14,7 @@ class StatisticsTest(unittest.TestCase):
         result=summarize(self.ee,D,D+"/fixture",B,["B4"],10)
         self.assertEqual(result["statistics"][0]["mean"],2)
         self.assertFalse(selected.reduceRegion.call_args.kwargs["bestEffort"])
-        self.assertEqual(selected.reduceRegion.call_args.kwargs["maxPixels"],1000000)
+        self.assertEqual(selected.reduceRegion.call_args.kwargs["maxPixels"],10**13)
     def test_missing(self):
         self.image.select.return_value.reduceRegion.return_value.getInfo.return_value={}
         r=summarize(self.ee,D,D+"/fixture",B,["B4"],10)
