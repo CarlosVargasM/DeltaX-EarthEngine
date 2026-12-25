@@ -1,10 +1,13 @@
 import earthaccess, tempfile, json, hashlib, h5py
+from datetime import date, timedelta, datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from shapely.geometry import mapping
 from territorial_date_download import territories
 from lidar_additional_native import extract
 from panama_lidar_native import open_db
-geoms=territories("PA","mrv/engine")
+geoms={**territories("PA","mrv/engine"), **territories("SV","mrv/engine")}
+end=(datetime.now(ZoneInfo("America/Santiago")).date()-timedelta(days=1)).isoformat()
 sha=hashlib.sha256(json.dumps({k:mapping(v) for k,v in geoms.items()},sort_keys=True).encode()).hexdigest()
 assert earthaccess.login(strategy="environment",persist=False).authenticated
 products={"ATL03":"ATL03","GEDI02_A":"GEDI02_A","GEDI02_B":"GEDI02_B","GEDI04_A":"GEDI_L4A_AGB_Density_V2_1_2056"}
@@ -14,7 +17,7 @@ for product,short in products.items():
         found=False
         candidates={}
         for g in geoms.values():
-            for item in earthaccess.search_data(short_name=short,bounding_box=tuple(g.bounds),temporal=("2019-01-01","2026-11-30"),count=-1):
+            for item in earthaccess.search_data(short_name=short,bounding_box=tuple(g.bounds),temporal=("2020-01-01",end),count=-1):
                 candidates[item["meta"]["concept-id"]]=item
         print(product,"historical candidates",len(candidates),flush=True)
         for gid,item in candidates.items():
