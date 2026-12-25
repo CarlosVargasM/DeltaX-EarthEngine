@@ -1,0 +1,56 @@
+name: FAO ASIS access and numeric pilot
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/fao-asis-access.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Read official collections and numeric sample
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+        run: |
+          python - <<'PY'
+          import ee, google.auth, os, json
+          credentials,_=google.auth.default(scopes=['https://www.googleapis.com/auth/earthengine','https://www.googleapis.com/auth/cloud-platform'])
+          ee.Initialize(credentials=credentials,project=os.environ['GEE_PROJECT_ID'])
+          results=[]
+          for name in ['ASI-D','ASI-A','DI-D','DI-A','MVHI-D','MVHI-A','HDF','VCI-D','VCI-M','VHI-D','VHI-M','PHE','POS']:
+              asset='projects/UNFAO/ASIS/'+name
+              row={'asset':asset}
+              try:
+                  col=ee.ImageCollection(asset)
+                  img=ee.Image(col.first())
+                  row['image']=img.id().getInfo()
+                  row['bands']=img.bandNames().getInfo()
+                  projection=img.select(0).projection()
+                  row['scale_m']=projection.nominalScale().getInfo()
+                  row['sample']=img.reduceRegion(reducer=ee.Reducer.first(),geometry=ee.Geometry.Point([-88.79,13.64]),crs=projection,scale=row['scale_m']).getInfo()
+                  row['status']='accessible'
+              except Exception as exc:
+                  row['status']='failed'
+                  row['error']=str(exc)
+              results.append(row)
+              print(json.dumps(row),flush=True)
+          with open('fao-asis-access.json','w') as f: json.dump(results,f,indent=2)
+          if any(r['status']!='accessible' for r in results): raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fao-asis-access
+          path: fao-asis-access.json
