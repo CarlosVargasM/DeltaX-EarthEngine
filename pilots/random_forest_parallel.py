@@ -25,10 +25,10 @@ def run(region,polygon,monthly,grid_fn):
     try:
         selected=[m for m in monthly['months'] if m['status']=='calculated']
         if not selected:raise ValueError('No original accepted scenes')
-        # Bounded independent reference acquisition; one historical time window, no MRV data.
+        # Independent reference acquisition: every scene of one historical time window, no MRV data.
         ref=region.buffer(10000,10).difference(region.buffer(2000,10),10)
         d=date.fromisoformat(selected[0]['date'])
-        coll=ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED').filterBounds(ref).filterDate((d-timedelta(days=15)).isoformat(),(d+timedelta(days=16)).isoformat()).sort('CLOUDY_PIXEL_PERCENTAGE').limit(4)
+        coll=ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED').filterBounds(ref).filterDate((d-timedelta(days=15)).isoformat(),(d+timedelta(days=16)).isoformat())
         comp=coll.map(features).median()
         wc=ee.Image('ESA/WorldCover/v200/2021').select('Map')
         allowed=wc.remap(list(CLASSES),list(CLASSES),0)
