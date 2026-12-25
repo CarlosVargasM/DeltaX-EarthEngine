@@ -6,10 +6,10 @@ def summarize(ee, dataset, image_id, bounds, bands, scale):
     validate(dataset,bounds,"2026-01-01","2026-01-01")
     if not image_id or not image_id.startswith(dataset+"/"):
         raise ValueError("Select a scene from the public collection")
-    if not isinstance(bands,(list,tuple)) or not 1<=len(bands)<=10 or len(set(bands))!=len(bands):
-        raise ValueError("Select 1 to 10 distinct bands")
-    if not math.isfinite(scale) or not 1<=scale<=100000:
-        raise ValueError("Scale must be between 1 and 100000 meters")
+    if not isinstance(bands,(list,tuple)) or not bands or len(set(bands))!=len(bands):
+        raise ValueError("Select distinct bands")
+    if not math.isfinite(scale) or scale<=0:
+        raise ValueError("Scale must be positive")
     image=ee.Image(image_id)
     if any(b not in image.bandNames().getInfo() for b in bands):
         raise ValueError("Band unavailable")
