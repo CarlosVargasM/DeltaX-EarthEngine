@@ -10,7 +10,7 @@ Verified source artifacts from the existing recovery run 49369615283: panama-nov
 
 ## Panama native LiDAR
 
-GEDI is excluded from active EarthEngine acquisition for every territory by instruction of 2026-12-16. Do not request, recover, retry or consolidate its products. Historical artifacts are not modified. The active native LiDAR adapter retains ICESat-2 ATL08 V7 only; availability must be verified before any further download. No new acquisition is authorized by this change. Existing Panama geometries, numerical storage, source lineage and separate optional map publication remain unchanged.
+GEDI, ICESat-2 ATL03/ATL08, CHMv2 and SoilGrids are authorized complementary sources (DeltaX-MRV/AGENTS.md, authorization of 2026-12-25). This supersedes the GEDI exclusion of 2026-12-16. Each remains subject to provenance, licence, real availability and quality flags; reuse the shared numerical archive before downloading, and never present missing coverage as a measurement. Historical artifacts are not modified. Existing Panama geometries, numerical storage, source lineage and separate optional map publication remain unchanged.
 
 ## Priority public LiDAR source — Panama (2026-12-16)
 

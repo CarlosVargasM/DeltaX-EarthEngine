@@ -8,8 +8,11 @@ class TerrainTest(unittest.TestCase):
         self.assertEqual(len(x),8)
         self.assertTrue(B[0]<x[0]<x[-1]<B[2])
     def test_large(self):
+        # Wide authorized areas are gridded, not rejected; an invalid size still fails.
+        x,y=grid((-90,13,-89,14),200)
+        self.assertEqual((len(x),len(y)),(200,200))
         with self.assertRaises(ValueError):
-            grid((-90,13,-89,14))
+            grid((-90,13,-89,14),0)
     def test_missing(self):
         ee=MagicMock()
         ee.Image.return_value.select.return_value.sampleRegions.return_value.getInfo.return_value={"features":[{"properties":{"i":0,"j":1,"elevation":123}}]}
