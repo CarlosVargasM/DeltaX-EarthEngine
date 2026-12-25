@@ -15,7 +15,7 @@ def polygon(raw):
     g=shape(raw)
     if g.geom_type not in ("Polygon","MultiPolygon") or not g.is_valid or g.is_empty or not g.area:raise ValueError("Invalid polygon")
     w,s,e,n=g.bounds
-    if not (-180<=w<e<=180 and -90<=s<n<=90 and e-w<=6 and n-s<=6):raise ValueError("Invalid extent or exceeds export grid")
+    if not (-180<=w<e<=180 and -90<=s<n<=90):raise ValueError("Invalid extent")
     return mapping(g),g.bounds
 
 def png_rgba(a):
