@@ -51,7 +51,7 @@ def clip_tiff(data,aoi,low,high):
 
 def bundle(ee,raw,layers):
     aoi,bounds=polygon(raw)
-    if not isinstance(layers,list) or not 1<=len(layers)<=10:raise ValueError("Select 1–10 layers")
+    if not isinstance(layers,list) or not layers:raise ValueError("Select at least one layer")
     report={"aoi":aoi,"created_at":datetime.now(timezone.utc).isoformat(),"area_method":"projected pixel centres, approximate","layers":[]}
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
