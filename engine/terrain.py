@@ -8,10 +8,8 @@ GEDI="LARSE/GEDI/GEDI02_A_002_MONTHLY"
 def grid(bounds, n=25):
     validate("PUBLIC/IMAGE",bounds,"2026-01-01","2026-01-01")
     w,s,e,north=bounds
-    if e-w>0.2 or north-s>0.2:
-        raise ValueError("3D preview supports areas up to 0.2 degrees per side")
-    if not isinstance(n,int) or not 8<=n<=40:
-        raise ValueError("Grid size must be 8–40")
+    if not isinstance(n,int) or n<1:
+        raise ValueError("Grid size must be positive")
     x=[w+(i+0.5)*(e-w)/n for i in range(n)]
     y=[s+(j+0.5)*(north-s)/n for j in range(n)]
     return x,y
@@ -29,9 +27,9 @@ def terrain(ee,bounds,n=25):
 
 def lidar(ee,bounds,start,end,limit=500):
     grid(bounds)
-    a,b=validate(GEDI,bounds,start,end, min(limit,100))
-    if not isinstance(limit,int) or not 1<=limit<=1000:
-        raise ValueError("GEDI sample limit must be 1–1000")
+    a,b=validate(GEDI,bounds,start,end, limit)
+    if not isinstance(limit,int) or limit<1:
+        raise ValueError("GEDI sample size must be positive")
     region=ee.Geometry.Rectangle(list(bounds),proj="EPSG:4326",geodesic=False)
     c=ee.ImageCollection(GEDI).filterBounds(region).filterDate(a,b).sort("system:time_start",False)
     if not c.size().getInfo():
