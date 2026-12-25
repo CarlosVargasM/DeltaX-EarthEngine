@@ -23,7 +23,7 @@ def summarize(ee, dataset, image_id, bounds, bands, scale):
         selected=image.select([band])
         projection=selected.projection()
         values=selected.reduceRegion(reducer=reducer,geometry=region,scale=scale,
-            crs=projection,bestEffort=False,maxPixels=1000000,tileScale=2).getInfo()
+            crs=projection,bestEffort=False,maxPixels=10**13,tileScale=2).getInfo()
         rows.append({"band":band,"min":values.get(band+"_min"),"max":values.get(band+"_max"),
                      "mean":values.get(band+"_mean"),"count":values.get(band+"_count",0)})
     return {"dataset":dataset,"image":image_id,"bounds_wgs84":list(bounds),"scale_m":scale,
