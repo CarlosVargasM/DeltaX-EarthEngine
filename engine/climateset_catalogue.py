@@ -21,9 +21,7 @@ def fetch(url):
     with urlopen(Request(url, headers={"Accept": "application/json", "User-Agent": "DeltaX-CDS-metadata/1.0"}), timeout=30) as response:
         if not allowed(response.geturl()):
             raise ValueError("Unexpected catalogue redirect")
-        body = response.read(30_000_001)
-    if len(body) > 30_000_000:
-        raise ValueError("Catalogue response too large")
+        body = response.read()
     return json.loads(body)
 
 
@@ -31,7 +29,7 @@ def check_catalogue(fetch_page=fetch):
     """A candidate still needs human review of documentation, licence and API form."""
     url, visited, found, seen = URL, set(), [], set()
     while url:
-        if not allowed(url) or url in visited or len(visited) >= 100:
+        if not allowed(url) or url in visited:
             raise ValueError("Invalid or incomplete catalogue pagination")
         visited.add(url)
         data = fetch_page(url)

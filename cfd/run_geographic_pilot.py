@@ -21,9 +21,9 @@ def master_reference():
     response = requests.get(MASTER_URL, timeout=30)
     response.raise_for_status()
     rows = response.json()
-    if not isinstance(rows, list) or len(rows) != 25 or len({r['id'] for r in rows}) != 25:
+    if not isinstance(rows, list) or sum(r.get('id') == COOPERATIVE_ID for r in rows if isinstance(r, dict)) != 1:
         raise ValueError('Invalid DeltaX cooperative master')
-    cooperative, = (r for r in rows if r['id'] == COOPERATIVE_ID)
+    cooperative, = (r for r in rows if isinstance(r, dict) and r.get('id') == COOPERATIVE_ID)
     geo = requests.get(MASTER_URL.replace('DeltaX-Master-Cooperatives.json','DeltaX-Master-Geometries.json'), timeout=30)
     geo.raise_for_status()
     record = geo.json()['cooperatives'][COOPERATIVE_ID]

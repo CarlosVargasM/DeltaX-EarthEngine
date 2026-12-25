@@ -16,6 +16,14 @@ class ClimateSETCatalogue(unittest.TestCase):
         self.assertEqual(r["collections_scanned"], 2)
         self.assertEqual(r["pages"], 2)
 
+    def test_more_than_100_pages_are_followed(self):
+        def page(url):
+            n = int(url.split("page=")[1]) if "page=" in url else 1
+            links = [{"rel": "next", "href": f"{URL}?page={n + 1}"}] if n < 130 else []
+            return {"collections": [{"id": f"c{n}"}], "links": links}
+        r = check_catalogue(page)
+        self.assertEqual((r["pages"], r["collections_scanned"]), (130, 130))
+
     def test_failure_is_not_absence(self):
         for response in [{}, {"collections": []}, {"collections": [{"id": "test"}], "links": [{"rel": "next", "href": "https://example.org/"}]}]:
             with self.assertRaises(ValueError):

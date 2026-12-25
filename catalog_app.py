@@ -67,7 +67,7 @@ try:
                 dates = st.columns(2)
                 start = dates[0].date_input("Inicio", value=date.today().replace(day=1))
                 end = dates[1].date_input("Fin", value=date.today())
-                limit = st.number_input("Máximo de observaciones", min_value=1, max_value=100, value=50)
+                limit = st.number_input("Máximo de observaciones", min_value=1, value=50)
                 submitted = st.form_submit_button("Consultar Google Earth Engine")
             if submitted:
                 st.session_state.pop("territory_result", None)

@@ -146,7 +146,6 @@ def run():
             c=ee.ImageCollection(S2).filterBounds(region).filterDate(d.isoformat(),e.isoformat()).sort("system:time_start",False)
             count=c.size().getInfo()
             row["catalogue_count"]=count
-            if count>100:raise ValueError("Catalogue exceeds pilot limit")
             current=None
             items=c.toList(count) if count else None
             for i in range(count):
