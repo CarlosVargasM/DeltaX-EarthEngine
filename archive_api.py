@@ -199,14 +199,18 @@ def observations(territory:str,source:str,band:str|None=None):
 def lidar_observations(territory:str,product:str):
     """Stream original numerical HDF5 records already stored centrally; no network acquisition."""
     from fastapi.responses import StreamingResponse
-    products={"ATL08_V7"}
+    products={"ATL08_V7","ATL03","GEDI02_A","GEDI02_B","GEDI04_A"}
     if product not in products:raise HTTPException(400,"Unsupported native LiDAR product")
     root=os.environ.get("DELTAX_EE_LIDAR_SQL_DIR")
     candidates=[]
     if root:
         candidates.extend(sorted(Path(root).glob("*-"+product+".sqlite")))
-    permanent=Path(__file__).resolve().parent/"data"/"lidar"/"atl08"
-    candidates.extend(sorted(permanent.glob("*-"+product+".sqlite")))
+    archive_type="atl08" if product=="ATL08_V7" else "additional"
+    pattern="*-"+product+".sqlite" if product=="ATL08_V7" else "*-additional-lidar.sqlite"
+    if root and archive_type=="additional":
+        candidates.extend(sorted(Path(root).glob(pattern)))
+    permanent=Path(__file__).resolve().parent/"data"/"lidar"/archive_type
+    candidates.extend(sorted(permanent.glob(pattern)))
     path=None
     for candidate in dict.fromkeys(candidates):
         if not candidate.is_file():continue
