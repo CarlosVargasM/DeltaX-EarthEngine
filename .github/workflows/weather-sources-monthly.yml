@@ -1,13 +1,15 @@
 name: Monthly weather sources for a territory of the master
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/weather-sources-monthly.yml', 'pilots/weather_sources_monthly.py']
   workflow_dispatch:
     inputs:
       territory:
-        description: Territory of the DeltaX master
-        required: true
+        description: Territory of the DeltaX master; the first one when empty
       months:
         description: 'JSON list of months, for example ["2026-11","2026-12"]'
-        required: true
+        default: '["2026-10","2026-11"]'
 permissions:
   contents: read
   id-token: write
@@ -18,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         source: [satweave, pardig]
-        month: ${{ fromJSON(inputs.months) }}
+        month: ${{ fromJSON(inputs.months || '["2026-10","2026-11"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,11 +35,15 @@ jobs:
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
       - name: Run independent monthly observations
+        shell: bash
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
           TERRITORY: ${{ inputs.territory }}
           MONTH: ${{ matrix.month }}
-        run: python pilots/weather_sources_monthly.py ${{ matrix.source }} "$MONTH" "$TERRITORY"
+        run: python pilots/weather_sources_monthly.py ${{ matrix.source }} "$MONTH" "$TERRITORY" 2>&1 | tee run.log
+      - name: Show the cause of a failure
+        if: failure()
+        run: tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         with:
           name: weather-monthly-${{ matrix.source }}-${{ matrix.month }}

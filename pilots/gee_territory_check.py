@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
-from territorial_stock import MODEL, clusters, estimate, load_territories, month_window, support
+from territorial_stock import MODEL, clusters, estimate, load_territories, month_window, previous_month, support
 
 COLLECTION = "COPERNICUS/S2_SR_HARMONIZED"
 SCALE = 0.0001
@@ -94,22 +94,53 @@ def compare(rows, published):
     return result
 
 
+def default_months(today):
+    """The last complete month and the same month one year earlier."""
+    last = previous_month(today.strftime("%Y-%m"))
+    return [f"{int(last[:4]) - 1}{last[4:]}", last]
+
+
+def merge(folder, out):
+    """One publishable file with the comparison of every territory checked."""
+    reports = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(folder).rglob("*.json"))]
+    reports = sorted((r for r in reports if "comparison" in r), key=lambda r: r["territory"])
+    if not reports:
+        raise SystemExit("No comparison to publish")
+    result = {"schema": "deltax.gee-territory-check/1", "source": COLLECTION, "model": MODEL,
+              "checked_at": datetime.now(timezone.utc).date().isoformat(),
+              "territories": {r["territory"]: {"geometry_sha256": r["geometry_sha256"], "clusters": len({c["cluster"] for c in r["clusters"]}),
+                                               "comparison": r["comparison"]} for r in reports}}
+    Path(out).write_text(json.dumps(result, indent=1, allow_nan=False) + "\n", encoding="utf-8")
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--territory", required=True, help="Identifier of the master")
-    parser.add_argument("--months", nargs="+", required=True, help="YYYY-MM")
+    parser.add_argument("--territory", help="Identifier of the master")
+    parser.add_argument("--months", nargs="+", help="YYYY-MM; by default the last complete month and the same one a year earlier")
+    parser.add_argument("--list", action="store_true", help="Print the identifiers of the master as JSON")
+    parser.add_argument("--merge", help="Folder with reports to join into the file --out")
     parser.add_argument("--master-dir")
     parser.add_argument("--published", default=str(Path(__file__).resolve().parents[1] / "site/territorial-stock"))
     parser.add_argument("--random-forest", action="store_true")
     parser.add_argument("--out", default="gee-territory-check")
     args = parser.parse_args()
+    if args.merge:
+        found = merge(args.merge, args.out)["territories"]
+        rows = [c for t in found.values() for c in t["comparison"] if c["difference_pct"] is not None]
+        print(f"{len(found)} territories, {len(rows)} comparisons, largest difference {max((abs(c['difference_pct']) for c in rows), default=0)} %")
+        return
     territories, source = load_territories(args.master_dir)
+    if args.list:
+        print(json.dumps(sorted(territories)))
+        return
     if args.territory not in territories:
         parser.error("Not in the master: " + args.territory)
     territory = territories[args.territory]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     ee, today, rows = connect(), datetime.now(timezone.utc).date(), []
+    args.months = args.months or default_months(today)
     for name, geometry in clusters(territory["polygons"]):
         window = support(geometry, 32600 + int((geometry.centroid.x + 180) // 6) + 1)
         months = [{"cluster": name, **cluster_month(ee, geometry, window, m, today)} for m in args.months]
