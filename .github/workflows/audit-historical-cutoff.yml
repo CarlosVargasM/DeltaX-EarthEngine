@@ -28,8 +28,8 @@ jobs:
                               n=col[1]
                               if n.lower() not in ('stamp','observed_at','observed_start','date','acquisition_date','time_start','datetime','start_time','acquired_at'): continue
                               qc='"'+n.replace('"','""')+'"'
-                              row=db.execute(f"select min({qc}),max({qc}),sum(case when length(cast({qc} as text))=13 and cast({qc} as integer) between 1 and 1577836799999 then 1 when length(cast({qc} as text))=10 and cast({qc} as integer) between 1 and 1577836799 then 1 when substr(cast({qc} as text),1,4) between '1900' and '2019' and substr(cast({qc} as text),5,1)='-' then 1 else 0 end) from {qt}").fetchone()
-                              print(json.dumps({'archive':str(p),'table':t,'column':n,'range':row[:2],'pre2020':row[2],'static_reference': any(x in str(p) for x in ['dem_'])},default=str),flush=True)
+                              row=db.execute(f"select min({qc}),max({qc}),sum(case when length(cast({qc} as text)) between 11 and 13 and cast({qc} as integer) between 1 and 1577836799999 then 1 when length(cast({qc} as text))=10 and cast({qc} as integer) between 1 and 1577836799 then 1 when substr(cast({qc} as text),1,4) between '1900' and '2019' and substr(cast({qc} as text),5,1)='-' then 1 else 0 end) from {qt}").fetchone()
+                              print(json.dumps({'archive':str(p),'table':t,'column':n,'range':row[:2],'pre2020':row[2],'static_reference': (t=='acquisition' and 'source' in [x[1] for x in db.execute('pragma table_info(acquisition)')] and bool(db.execute("select count(*) from acquisition where source like 'dem_%'").fetchone()[0]))},default=str),flush=True)
           PY
           git grep -nE '2015-06-01|2015-01-01|2016-01-01|2017-01-01|2018-01-01|2019-01-01' -- '*.py' '*.yml' '*.yaml' '*.sql' > cutoff-references.txt || test "$?" = 1
           cat cutoff-references.txt
