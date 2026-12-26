@@ -1,0 +1,38 @@
+{
+  "artifact": 17923155067,
+  "original_name": "SV-landsat9.sqlite",
+  "sha256": "70c71b540fb9c3d672aed3a4564edba643383377f9d2cccc37ac1e87359d21cb",
+  "observations": 0,
+  "sources": [
+    "landsat9"
+  ],
+  "territories": [
+    "SV-01",
+    "SV-02",
+    "SV-03",
+    "SV-04",
+    "SV-05",
+    "SV-06",
+    "SV-07",
+    "SV-08",
+    "SV-09",
+    "SV-10",
+    "SV-11",
+    "SV-12",
+    "SV-13",
+    "SV-14",
+    "SV-15",
+    "SV-16",
+    "SV-17",
+    "SV-18",
+    "SV-19",
+    "SV-20",
+    "SV-21",
+    "SV-22",
+    "SV-23",
+    "SV-24",
+    "SV-25"
+  ],
+  "sqlite_bytes": 3096576,
+  "compressed_bytes": 1020175
+}

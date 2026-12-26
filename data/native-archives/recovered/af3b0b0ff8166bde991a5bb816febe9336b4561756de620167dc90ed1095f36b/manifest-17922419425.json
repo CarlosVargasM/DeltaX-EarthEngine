@@ -1,0 +1,16 @@
+{
+  "artifact": 17922419425,
+  "original_name": "PA-landsat9.sqlite",
+  "sha256": "af3b0b0ff8166bde991a5bb816febe9336b4561756de620167dc90ed1095f36b",
+  "observations": 67640,
+  "sources": [
+    "landsat9"
+  ],
+  "territories": [
+    "PA-ANCON-01",
+    "PA-BIOMUSEO-01",
+    "PA-PNM-01"
+  ],
+  "sqlite_bytes": 22675456,
+  "compressed_bytes": 1066411
+}

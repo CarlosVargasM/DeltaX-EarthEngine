@@ -1,0 +1,16 @@
+{
+  "artifact": 16797143859,
+  "original_name": "panama-dem_copernicus.sqlite",
+  "sha256": "932fdc279cd70ac6bb87a7441f710f59b04a92b0a8e950670878364da7415485",
+  "observations": 34250,
+  "sources": [
+    "dem_copernicus"
+  ],
+  "territories": [
+    "PA-ANCON-01",
+    "PA-BIOMUSEO-01",
+    "PA-PNM-01"
+  ],
+  "sqlite_bytes": 10952704,
+  "compressed_bytes": 502854
+}
