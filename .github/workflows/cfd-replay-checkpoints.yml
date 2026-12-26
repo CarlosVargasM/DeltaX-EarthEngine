@@ -18,12 +18,12 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        # Both already-available parks start on this code push; the outstanding
-        # park starts automatically when its numerical run completes.
-        site: ${{ fromJSON(github.event_name == 'push' && '["PA-ANCON-01","PA-BIOMUSEO-01"]' || github.event_name == 'workflow_run' && '["PA-PNM-01"]' || '["PA-ANCON-01","PA-PNM-01","PA-BIOMUSEO-01"]') }}
+        # cfd-verify-shards draws every archived step; drawing them here exceeded the six hours of a job.
+        site: [PA-ANCON-01, PA-PNM-01, PA-BIOMUSEO-01]
     concurrency:
       group: cfd-checkpoint-replay-${{ matrix.site }}-${{ github.run_id }}
       cancel-in-progress: false
@@ -84,7 +84,7 @@ jobs:
             expected-frames.txt
           if-no-files-found: error
           compression-level: 0
-      - name: Verify every CFD step in Chromium and camera compass integration
+      - name: Verify the viewer, its number of steps and the camera compass integration
         run: |
           npm install --no-save playwright
           npx playwright install chromium
@@ -92,12 +92,11 @@ jobs:
           SERVER=$!
           trap 'kill $SERVER 2>/dev/null || true' EXIT
           until curl -fsS http://127.0.0.1:8765/replay.html > /dev/null; do sleep 1; done
-          node pilots/test_cfd_dynamic.cjs http://127.0.0.1:8765/replay.html
           node pilots/test_cfd_ar.cjs http://127.0.0.1:8765/replay.html
           node - <<'JS'
           const {chromium}=require('playwright');
           const expected=Number(require('fs').readFileSync('expected-frames.txt','utf8'));
-          (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();p.setDefaultTimeout(0);await p.goto('http://127.0.0.1:8765/replay.html');await p.waitForFunction(()=>window.cfdState&&(cfdState().ready||cfdState().error));if(await p.evaluate(()=>cfdState().error))throw Error(await p.evaluate(()=>cfdState().error));const actual=await p.evaluate(()=>cfdState().totalFrames);if(actual!==expected)throw Error("CFD frame mismatch "+expected+" vs "+actual);await p.selectOption('#speed','30');await p.waitForFunction(()=>cfdState().error||cfdState().visitedFrames===cfdState().totalFrames,null,{timeout:0});if(await p.evaluate(()=>cfdState().error))throw Error(await p.evaluate(()=>cfdState().error));console.log('ALL_FRAMES_RENDERED',await p.evaluate(()=>cfdState()));}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});try{const p=await b.newPage();p.setDefaultTimeout(0);await p.goto('http://127.0.0.1:8765/replay.html');await p.waitForFunction(()=>window.cfdState&&(cfdState().ready||cfdState().error));if(await p.evaluate(()=>cfdState().error))throw Error(await p.evaluate(()=>cfdState().error));const actual=await p.evaluate(()=>cfdState().totalFrames);if(actual!==expected)throw Error("CFD frame mismatch "+expected+" vs "+actual);console.log('FRAMES_AVAILABLE',actual);}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - uses: actions/upload-artifact@v4
         if: always()

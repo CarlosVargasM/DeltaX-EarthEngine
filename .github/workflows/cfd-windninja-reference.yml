@@ -1,46 +1,64 @@
 name: WindNinja independent reference
+# Compares the DeltaX wind model with the USDA WindNinja model on any cooperative of the master.
 on:
   workflow_dispatch:
+    inputs:
+      territory:
+        description: Cooperative of the DeltaX-MRV master; the first one when empty
+        type: string
+      date:
+        description: Day to analyse, YYYYMMDD
+        type: string
   push:
     paths:
       - 'cfd/windninja_reference.py'
+      - 'cfd/windninja_momentum.py'
+      - 'cfd/run_geographic_pilot.py'
       - '.github/workflows/cfd-windninja-reference.yml'
 permissions:
   contents: read
-  actions: read
 jobs:
   reference:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        solver: [reference, momentum]
     steps:
       - uses: actions/checkout@v4
-      - name: Reuse archived geographic inputs
-        uses: actions/download-artifact@v4
-        with:
-          name: san-carlos-dos-wind-20251201
-          path: previous
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 48961301245
       - uses: conda-incubator/setup-miniconda@v3
         with:
           activate-environment: windninja
           miniforge-version: latest
           channels: conda-forge
           channel-priority: strict
-      - name: Install independent model
+      - name: Install the independent model
+        shell: bash -el {0}
+        run: conda install -y windninja=3.13.0.1 numpy rasterio scipy requests pyproj
+      - name: Obtain relief and wind of the territory
+        shell: bash -el {0}
+        env:
+          TERRITORY: ${{ inputs.territory }}
+          DATE: ${{ inputs.date }}
+        run: |
+          TERRITORY="${TERRITORY:-$(curl -fsS https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/main/engine/DeltaX-Master-Cooperatives.json | jq -r '.[0].id')}"
+          python cfd/run_geographic_pilot.py --territory "$TERRITORY" ${DATE:+--date "$DATE"}
+          mv cfd-output previous
+      - name: Run the independent cases
         shell: bash -el {0}
         run: |
-          conda install -y windninja=3.13.0.1 numpy rasterio
-          mkdir -p windninja-output
-          conda list --explicit > windninja-output/environment.txt
-      - name: Run five independent cases
-        shell: bash -el {0}
-        run: python cfd/windninja_reference.py
-      - name: Archive results and logs
+          set -o pipefail
+          python cfd/windninja_${{ matrix.solver }}.py 2>&1 | tee run.log
+      - name: Show the result or the cause of a failure
         if: always()
-        uses: actions/upload-artifact@v4
+        run: |
+          if [ "${{ job.status }}" = success ]; then jq -c '.comparison // .mesh_sensitivity' windninja-*output/report.json | cut -c1-600 | sed 's/^/::notice::/'
+          else tail -n 5 run.log | cut -c1-900 | sed 's/^/::error::/'; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: windninja-reference-20251201
-          path: windninja-output/
+          name: windninja-${{ matrix.solver }}
+          path: windninja-*output/
           if-no-files-found: warn
           retention-days: 14

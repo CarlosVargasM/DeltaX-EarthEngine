@@ -17,7 +17,7 @@ exe=shutil.which("WindNinja_cli") or shutil.which("windninja_cli")
 if not exe: raise RuntimeError("Official CLI missing")
 helptext=subprocess.run([exe,"--help"],capture_output=True,text=True)
 (out/"cli-help.txt").write_text(helptext.stdout+helptext.stderr)
-h=next(i for i in report["hours"] if i["utc"]=="2025120114")
+h=next(i for i in report["hours"] if i["utc"]==report["date_utc"]+"14")
 def execute(case,mesh,veg,h,momentum=False):
     p=out/case;p.mkdir(exist_ok=True)
     opts=dict(num_threads=2,elevation_file=str(dem.resolve()),

@@ -1,11 +1,8 @@
 name: Panama CFD integrated three territories
+# One job per territory with the three vertical meshes. The finest mesh of PA-PNM-01 and PA-ANCON-01 needs
+# more memory and time than one runner gives: cfd-recover-missing.yml calculates each mesh in its own job.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/panama-cfd-integrated.yml'
-      - 'pilots/panama_cfd_integrated.py'
 permissions:
   contents: read
   actions: read

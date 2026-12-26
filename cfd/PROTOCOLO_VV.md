@@ -8,7 +8,7 @@
 - USDA código CLI: https://github.com/firelab/windninja/blob/master/src/ninja/cli.cpp
 - OpenFOAM: https://doc.openfoam.com/2312/
 ## Alcance y protocolo
-San Carlos Dos completa y pueblo de Morazán. El dominio computacional provisional de 16 x 16 km no acredita perímetro catastral ni cobertura completa.
+Cualquier cooperativa del maestro de DeltaX-MRV. La ventana de cálculo de 16 x 16 km se centra en su punto de referencia y no representa su superficie.
 1. Conservar entradas originales y huellas SHA256; documentar CRS, resolución, UTC, altura de referencia, rugosidad, modelo y versión.
 2. Ejecutar WindNinja de manera independiente, sin ajustar sus resultados a DeltaX. Primera ejecución: 2025-12-01 14 UTC, viento NASA POWER archivado. Vegetación homogénea trees/brush/grass son escenarios de sensibilidad, no clasificación real.
 3. Comparar mallas 200/100/50 m en el mismo DSM de 100 m; refinamiento no agrega detalle de relieve. Evaluar magnitudes y diferencias vectoriales en dominio común. No declarar convergencia/GCI sin demostrar régimen asintótico y consistencia de las cantidades comparadas.
