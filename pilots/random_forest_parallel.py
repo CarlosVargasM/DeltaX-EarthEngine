@@ -1,4 +1,9 @@
 """Native RF sidecar. Original GEE monthly result is never overwritten."""
+if __package__:
+    from .gee_quota import daily_quota_rejected
+else:
+    from gee_quota import daily_quota_rejected
+
 import json, csv, math
 from pathlib import Path
 from datetime import date,timedelta
@@ -93,9 +98,14 @@ def run(region,polygon,monthly,grid_fn,out='rf-parallel'):
                 previous=(density,codes,valid)
             except Exception as exc:
                 row.update(status='error',reason=str(exc));previous=None
+                if daily_quota_rejected(exc):
+                    result['months'].append(row);save()
+                    raise
             result['months'].append(row);save()
     except Exception as exc:
         result.update(status='error',reason=str(exc))
+        if daily_quota_rejected(exc):
+            result['quota_exhausted']=True
     save()
     with (out/'parallel-results.csv').open('w') as f:
         fields=['month','status','method','class','area_ha','biomass_valid_ha','agbd_t_ha','biomass_t','carbon_t','co2_t']+[n+'_'+s for n in NAMES for s in ('mean','min','max')]
@@ -108,3 +118,5 @@ def run(region,polygon,monthly,grid_fn,out='rf-parallel'):
                         for s in ('mean','min','max'):row[n+'_'+s]=ss[s]
                     w.writerow(row)
     print('RF_PARALLEL_STATUS',result['status'],flush=True)
+    return result
+
