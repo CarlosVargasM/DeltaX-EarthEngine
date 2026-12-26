@@ -1,0 +1,69 @@
+name: Earth Engine read-only monitoring access probe
+on:
+  pull_request:
+    paths:
+      - scripts/earthengine_usage.py
+      - tests/test_earthengine_usage.py
+      - .github/workflows/earthengine-usage-probe.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/earthengine_usage.py
+      - tests/test_earthengine_usage.py
+      - .github/workflows/earthengine-usage-probe.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_earthengine_usage.py -v
+  access:
+    # No external pull request receives cloud credentials; only the existing main runtime.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check whether existing central SQL or service is configured (status only)
+        env:
+          CENTRAL_DIR: ${{ secrets.DELTAX_EE_SQL_DIR || vars.DELTAX_EE_SQL_DIR }}
+          CENTRAL_S2: ${{ secrets.DELTAX_EE_S2_SQL || vars.DELTAX_EE_S2_SQL }}
+          CENTRAL_DEM: ${{ secrets.DELTAX_EE_DEM_SQL || vars.DELTAX_EE_DEM_SQL }}
+          CENTRAL_SERVICE: ${{ secrets.DELTAX_EARTHENGINE_API || vars.DELTAX_EARTHENGINE_API }}
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          result={}
+          for name in ('CENTRAL_DIR','CENTRAL_S2','CENTRAL_DEM'):
+              value=os.environ.get(name,'')
+              result[name]='not_configured' if not value else (
+                  'available' if (Path(value).is_dir() if name=='CENTRAL_DIR' else Path(value).is_file()) else 'configured_not_mounted')
+          result['CENTRAL_SERVICE']='configured_not_verified' if os.environ.get('CENTRAL_SERVICE') else 'not_configured'
+          print('CENTRAL_ACCESS',json.dumps(result,sort_keys=True))
+          PY
+      - run: python -m pip install google-auth requests
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Query Cloud Monitoring access only (no Earth Engine requests)
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+        run: python scripts/earthengine_usage.py --access-only
