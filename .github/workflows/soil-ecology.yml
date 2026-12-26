@@ -2,11 +2,9 @@ name: Soil and ecology native acquisition
 on:
   workflow_dispatch:
     inputs:
-      scope:
-        description: 'pilot: SV-05 + 3 Panama parks; all: 25 SV + 3 PA'
-        type: choice
-        options: [pilot, all]
-        default: pilot
+      territory:
+        description: Territory ID in the DeltaX-MRV master; empty for every territory
+        type: string
 permissions:
   contents: read
   actions: read
@@ -24,7 +22,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-MRV
-          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
           path: mrv
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -54,9 +51,9 @@ jobs:
       - name: Acquire native cells and ecological context
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
-          SCOPE: ${{ inputs.scope || 'pilot' }}
+          TERRITORY: ${{ inputs.territory }}
           PYTHONPATH: .:pilots
-        run: python -u pilots/soil_ecology_download.py --out soil-output --scope "$SCOPE"
+        run: python -u pilots/soil_ecology_download.py --out soil-output ${TERRITORY:+--territory "$TERRITORY"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

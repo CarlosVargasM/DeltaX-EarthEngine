@@ -1,6 +1,11 @@
 name: Coffee probability over candidate parcels
 on:
   workflow_dispatch:
+    inputs:
+      territory:
+        description: Territory ID in the DeltaX-MRV master
+        required: true
+        type: string
   push:
     paths:
       - .github/workflows/coffee-probability.yml
@@ -30,8 +35,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      MRV_COMMIT: 2415d194328c5d83bed2d82973fe0ade2808cc4f
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,7 +42,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-MRV
-          ref: ${{ env.MRV_COMMIT }}
           path: mrv
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -55,8 +57,9 @@ jobs:
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
           PYTHONPATH: .:pilots
+          TERRITORY: ${{ inputs.territory }}
         run: >
-          python -u pilots/coffee_probability.py --territory SV-05 --master-commit "$MRV_COMMIT"
+          python -u pilots/coffee_probability.py --territory "$TERRITORY" --master-commit "$(git -C mrv rev-parse HEAD)"
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --out coffee.json
       - uses: actions/upload-artifact@v4
         with:

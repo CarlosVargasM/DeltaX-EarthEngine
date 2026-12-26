@@ -1,9 +1,6 @@
 name: Descarga satelital incremental - 28 territorios
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/territorial-download-20261201-18.yml']
 permissions:
   contents: read
   actions: read
@@ -26,7 +23,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-MRV
-          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
           path: mrv
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -82,7 +78,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-MRV
-          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
           path: mrv
           persist-credentials: false
       - uses: actions/setup-python@v5

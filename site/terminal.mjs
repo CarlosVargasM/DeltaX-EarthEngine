@@ -1,2 +1,47 @@
-import {parse,summary} from './pilot-engine.mjs';const $=id=>document.getElementById(id),names={SLV:'El Salvador',PER:'Perú',DOM:'República Dominicana',PAN:'Panamá'},f=x=>Number.isFinite(x)?x.toLocaleString('es-CL',{maximumFractionDigits:2}):'—';let country='SLV',rows=[],charts={};function el(t,s){let a=document.createElement(t);if(s!==undefined)a.textContent=s;return a}for(let [k,n] of Object.entries(names)){let b=el('button',n);b.dataset.c=k;b.onclick=()=>{country=k;render()};$('countries').append(b)}$('territories').onclick=function(){let u=new URL(this.href);u.searchParams.set('country',country);this.href=u.href};function chart(id,data,series,unit){if(!charts[id])return;charts[id].setOption({animation:false,textStyle:{color:'#bbcad6',fontSize:10},legend:{textStyle:{color:'#bbcad6',fontSize:9}},tooltip:{trigger:'axis'},grid:{left:52,right:15,top:32,bottom:30},xAxis:{type:'category',data:data.map(r=>r.mes)},yAxis:{type:'value',name:unit,splitLine:{lineStyle:{color:'#344653'}}},series},true)}function render(){document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('active',b.dataset.c===country));let data=country==='SLV'?rows:[],s=summary(data),r=s?.latest;$('scope').textContent=country==='SLV'?'San Carlos Dos · Morazán · piloto de 10 ha · archivo GEE existente · diciembre 2026 parcial (observación 01/12)':'Sin resultados de piloto publicados para '+names[country]+'. Consultar fuentes y territorios.';$('tiles').replaceChildren(...[['Biomasa estimada',f(r?.biomasa_t)+' t'],['CO₂ almacenado estimado',f(r?.co2_t)+' t'],['Área válida',f(r?.area_ha)+' ha'],['Meses con registro',data.length?String(data.length):'—']].map(([n,v])=>{let d=el('div',n);d.append(el('strong',v));return d}));chart('stock',data,[['Biomasa','biomasa_t'],['CO₂','co2_t']].map(([name,k])=>({name,type:'line',connectNulls:false,data:data.map(r=>r[k])})),'t');chart('delta',data,[{name:'Δ CO₂',type:'bar',data:data.map(r=>({value:r.variacion_co2_t,itemStyle:{color:r.variacion_co2_t<0?'#ed967c':'#71cbb1'}}))}],'t');chart('coverage',data,[['Área válida','area_ha'],['Área común','area_comun_ha']].map(([name,k])=>({name,type:'bar',data:data.map(r=>r[k])})),'ha');$('focus').textContent=s?'Área válida '+f(s.minArea)+'–'+f(s.maxArea)+' ha. Mayor caída estimada '+(s.largestDrop?s.largestDrop.mes+' '+f(s.largestDrop.variacion_co2_t)+' t':'—')+'. Variaciones de superficie común; no son créditos.':'Sin datos locales publicados.';$('rows').replaceChildren(...data.slice().reverse().map(r=>{let tr=el('tr');[r.fecha,r.area_ha,r.biomasa_t,r.co2_t,r.variacion_co2_t,r.area_comun_ha].forEach((v,i)=>{let td=el('td',i===0?v:f(v));if(i===4&&Number.isFinite(v))td.className=v<0?'negative':v>0?'positive':'';tr.append(td)});return tr}))}
-if(window.echarts)for(let id of ['stock','delta','coverage']){charts[id]=echarts.init($(id));new ResizeObserver(()=>charts[id].resize()).observe($(id))}render();try{let response=await fetch('piloto-san-carlos.csv');if(!response.ok)throw Error('HTTP '+response.status);rows=parse(await response.text());render()}catch(e){$('status').textContent=e.message}
+import {canonical,country as code,csv,masterState,parse,summary} from './stock-engine.mjs';
+const MASTER='https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/main/engine/',$=id=>document.getElementById(id);
+const names={SLV:'El Salvador',PER:'Perú',DOM:'República Dominicana',PAN:'Panamá'},f=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('es-CL',{maximumFractionDigits:n}):'—';
+const params=new URLSearchParams(location.search),charts={};
+let country=names[params.get('country')]?params.get('country'):'SLV',index=[],data=null,state='',request=0,master;
+function el(t,s){const a=document.createElement(t);if(s!==undefined)a.textContent=s;return a}
+async function json(url){const r=await fetch(url,{cache:'no-cache'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+const digest=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+for(const [k,n] of Object.entries(names)){const b=el('button',n);b.dataset.c=k;b.onclick=()=>{country=k;territories()};$('countries').append(b)}
+$('territories').onclick=function(){const u=new URL(this.href);u.searchParams.set('country',country);if(data)u.searchParams.set('territory',data.territory.id);this.href=u.href};
+function chart(id,series,unit){if(!charts[id])return;charts[id].setOption({animation:false,textStyle:{color:'#bbcad6',fontSize:10},legend:{textStyle:{color:'#bbcad6',fontSize:9}},tooltip:{trigger:'axis'},grid:{left:58,right:15,top:32,bottom:30},xAxis:{type:'category',data:(data?.months??[]).map(r=>r.month)},yAxis:{type:'value',name:unit,scale:id==='stock',splitLine:{lineStyle:{color:'#344653'}}},series},true)}
+const STATES={current:'Calculado con la geometría vigente del maestro.',outdated:'EL MAESTRO CAMBIÓ después de este cálculo: la serie corresponde a la geometría o superficie anterior y debe recalcularse.',retired:'El territorio ya no está en el maestro.',unknown:'No se pudo comprobar la geometría en el maestro.',pending:'Comprobando la geometría del maestro…'};
+function render(){
+  const rows=data?.months??[],s=data&&summary(data),r=s?.latest,t=data?.territory;
+  $('scope').textContent=t?`${t.name} · ${names[code(t.country)]??t.country} · ${f(t.master_area_ha)} ha en ${f(t.parcel_count,0)} polígono(s) del maestro · ${s?`último mes calculado: ${r.month}${r.partial?' (parcial)':''}`:'sin meses calculados'} · `:`Sin serie territorial publicada para ${names[country]}.`;
+  if(t){const m=el('span',STATES[state]);m.className=state==='outdated'||state==='retired'?'negative':'';$('scope').append(m)}
+  $('tiles').replaceChildren(...[['Biomasa aérea estimada',f(r?.biomass_t)+' t'],['CO₂ almacenado estimado',f(r?.co2_t)+' t'],['CO₂ almacenado por hectárea',f(r?.co2_t_ha)+' t/ha'],['Superficie con dato válido',r?`${f(r.area_valid_ha)} ha (${f(r.coverage_pct,1)} %)`:'—']].map(([n,v])=>{const d=el('div',n);d.append(el('strong',v));return d}));
+  chart('stock',[['Biomasa','biomass_t_ha'],['CO₂ almacenado','co2_t_ha']].map(([name,k])=>({name,type:'line',connectNulls:false,data:rows.map(m=>m[k])})),'t/ha');
+  chart('delta',[{name:'Variación de CO₂ almacenado',type:'bar',data:rows.map(m=>({value:m.delta_co2_t_ha,itemStyle:{color:m.delta_co2_t_ha<0?'#ed967c':'#71cbb1'}}))}],'t/ha');
+  chart('coverage',[['Válida','area_valid_ha'],['Común con el mes anterior','area_common_ha']].map(([name,k])=>({name,type:'bar',data:rows.map(m=>m[k])})),'ha');
+  $('focus').textContent=s?`${s.calculated} de ${s.total} meses calculados · cobertura ${f(s.minCoverage,1)}–${f(s.maxCoverage,1)} %. Las toneladas de meses con distinta superficie válida no se restan entre sí: la variación usa solo la superficie común. No es un flujo de CO₂ ni un crédito.`:'';
+  $('rows').replaceChildren(...rows.slice().reverse().map(m=>{const tr=el('tr'),missing={no_data:'sin dato válido',processing_error:'error de lectura'}[m.status];
+    [m.month+(m.partial?'*':''),m.last_scene_utc?.slice(0,10)??missing??'—',f(m.area_valid_ha),f(m.ndvi_mean,3),f(m.biomass_t),f(m.co2_t),f(m.co2_t_ha),f(m.delta_co2_t_ha),f(m.area_common_ha)].forEach((v,i)=>{const td=el('td',v);if(i===7&&Number.isFinite(m.delta_co2_t_ha))td.className=m.delta_co2_t_ha<0?'negative':m.delta_co2_t_ha>0?'positive':'';tr.append(td)});return tr}));
+  $('csv').hidden=$('json').hidden=!data;if(t)$('json').href='territorial-stock/'+t.id+'.json';
+}
+async function select(id){
+  const mine=++request;$('status').textContent='';data=null;
+  if(!id){render();return}
+  try{
+    const d=parse(await json('territorial-stock/'+encodeURIComponent(id)+'.json'));if(mine!==request)return;
+    data=d;state='pending';render();
+    try{const [rows,geometries]=await (master??=Promise.all([json(MASTER+'DeltaX-Master-Cooperatives.json'),json(MASTER+'DeltaX-Master-Geometries.json')]));const found=await masterState(d,rows,geometries,digest);if(mine!==request)return;state=found}
+    catch{master=undefined;if(mine!==request)return;state='unknown'}
+    render();
+  }catch(e){if(mine===request){$('status').textContent='No se pudo leer la serie: '+e.message;render()}}
+}
+function territories(wanted){
+  document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('active',b.dataset.c===country));
+  const own=index.filter(t=>code(t.country)===country);
+  $('territory').replaceChildren(...own.map(t=>new Option(t.name,t.id)));$('territory').disabled=!own.length;
+  const id=own.find(t=>t.id===wanted)?.id??own[0]?.id;if(id)$('territory').value=id;return select(id);
+}
+$('territory').onchange=()=>select($('territory').value);
+$('csv').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([csv(data)],{type:'text/csv'}));a.download=data.territory.id+'-biomasa-co2.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+if(window.echarts)for(const id of ['stock','delta','coverage']){charts[id]=echarts.init($(id));new ResizeObserver(()=>charts[id].resize()).observe($(id))}
+render();
+try{index=await json('territorial-stock/index.json');const wanted=index.find(t=>t.id===params.get('territory'));if(wanted)country=code(wanted.country);await territories(wanted?.id)}catch(e){$('status').textContent='No se pudo leer el índice de territorios: '+e.message}

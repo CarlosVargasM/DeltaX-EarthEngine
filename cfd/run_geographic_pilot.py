@@ -8,14 +8,14 @@ from pathlib import Path
 import numpy as np
 import requests
 import rasterio
-from rasterio.warp import reproject, Resampling
+from rasterio.warp import reproject, Resampling, transform_bounds
 from rasterio.transform import from_origin
 from pyproj import Transformer
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
 MASTER_URL = 'https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/main/engine/DeltaX-Master-Cooperatives.json'
-COOPERATIVE_ID = 'SV-05'
+COOPERATIVE_ID = None  # Set from the command line; any cooperative of the master.
 
 def master_reference():
     response = requests.get(MASTER_URL, timeout=30)
@@ -39,13 +39,19 @@ def gee_script():
     """Generate a fresh standalone Earth Engine Code Editor script from the master."""
     lat, lon, digest = master_reference()
     properties = json.dumps(dict(id=COOPERATIVE_ID, lat=lat, lon=lon), allow_nan=False)
-    template = Path(__file__).with_name('san-carlos-dos-inputs.gee.js').read_text(encoding='utf-8')
+    template = Path(__file__).with_name('territory-inputs.gee.js').read_text(encoding='utf-8')
     return ('// DeltaX master SHA-256: ' + digest + '\n'
             + 'var masterCooperatives = ee.FeatureCollection([ee.Feature(null, '
             + properties + ')]);\n' + template)
 DATE='20251201'
-TILE='Copernicus_DSM_COG_10_N13_00_W089_00_DEM'
-DEM_URL=f'https://copernicus-dem-30m.s3.amazonaws.com/{TILE}/{TILE}.tif'
+def dem_urls(west,south,east,north):
+    """One-degree Copernicus tiles that cover the window."""
+    urls=[]
+    for lat in range(math.floor(south),math.floor(north)+1):
+        for lon in range(math.floor(west),math.floor(east)+1):
+            tile=f"Copernicus_DSM_COG_10_{'N' if lat>=0 else 'S'}{abs(lat):02d}_00_{'E' if lon>=0 else 'W'}{abs(lon):03d}_00_DEM"
+            urls.append(f'https://copernicus-dem-30m.s3.amazonaws.com/{tile}/{tile}.tif')
+    return urls
 NASA_URL='https://power.larc.nasa.gov/api/temporal/hourly/point'
 def get(url, **kwargs):
     r=requests.get(url,timeout=(15,120),**kwargs)
@@ -75,17 +81,22 @@ def main():
     # Check numeric core before contacting external data.
     flat=np.zeros((12,12));u,v,r=solve(flat,100,1,0)
     assert np.max(abs(u-1))<1e-10 and np.max(abs(v))<1e-10
-    raw=get(DEM_URL).content
-    tile=out/'source_dsm.tif';tile.write_bytes(raw)
     response=get(NASA_URL,params={'parameters':'WS10M,WD10M','community':'RE','longitude':LON,'latitude':LAT,'start':DATE,'end':DATE,'format':'JSON','time-standard':'UTC'})
     weather=response.json();(out/'nasa_power_raw.json').write_text(json.dumps(weather,indent=2))
     params=weather['properties']['parameter']
     # Full rectangular 16 km computational window at 100 m model resolution.
-    dx=100.;n=160;cx,cy=Transformer.from_crs(4326,32616,always_xy=True).transform(LON,LAT)
-    crs='EPSG:32616';transform=from_origin(cx-8000,cy+8000,dx,dx)
+    dx=100.;n=160;epsg=(32600 if LAT>=0 else 32700)+int((LON+180)//6)+1
+    cx,cy=Transformer.from_crs(4326,epsg,always_xy=True).transform(LON,LAT)
+    crs=f'EPSG:{epsg}';transform=from_origin(cx-8000,cy+8000,dx,dx)
     z=np.full((n,n),np.nan)
-    with rasterio.open(tile) as ds:
-        reproject(rasterio.band(ds,1),z,src_transform=ds.transform,src_crs=ds.crs,src_nodata=ds.nodata,dst_transform=transform,dst_crs=crs,dst_nodata=np.nan,resampling=Resampling.average)
+    sources=[]
+    for number,url in enumerate(dem_urls(*transform_bounds(crs,4326,cx-8000,cy-8000,cx+8000,cy+8000))):
+        raw=get(url).content;tile=out/f'source_dsm_{number}.tif';tile.write_bytes(raw)
+        sources.append({'url':url,'sha256':hashlib.sha256(raw).hexdigest()})
+        part=np.full((n,n),np.nan)
+        with rasterio.open(tile) as ds:
+            reproject(rasterio.band(ds,1),part,src_transform=ds.transform,src_crs=ds.crs,src_nodata=ds.nodata,dst_transform=transform,dst_crs=crs,dst_nodata=np.nan,resampling=Resampling.average)
+        z=np.where(np.isfinite(z),z,part)
     if not np.isfinite(z).all(): raise RuntimeError('Incomplete DSM; no fabricated pixels')
     profile=dict(driver='GTiff',height=n,width=n,count=1,dtype='float32',crs=crs,transform=transform,compress='deflate')
     with rasterio.open(out/'surface_100m.tif','w',**profile) as ds: ds.write(z.astype('float32'),1)
@@ -102,14 +113,17 @@ def main():
                 ds.write(arr.astype('float32'),i);ds.set_band_description(i,label)
         hours.append(dict(utc=key,regional_speed_m_s=s,regional_from_deg=d,model_speed_min=float(speed.min()),model_speed_max=float(speed.max()),model_speed_mean=float(speed.mean())))
     if len(hours)!=24: raise RuntimeError(f'Expected 24 complete hourly records; got {len(hours)}')
-    result=dict(status='DIAGNOSTIC_ONLY',date_utc=DATE,reference=[LAT,LON],cooperative_id=COOPERATIVE_ID,master_sha256=master_digest,boundary='Unverified, provisional computational extent only',domain_km=[16,16],grid=[n,n],resolution_m=dx,crs=crs,source_dsm=DEM_URL,source_dsm_sha256=hashlib.sha256(raw).hexdigest(),dsm_elevation_min_m=float(z.min()),dsm_elevation_max_m=float(z.max()),weather_url=response.url,weather_grid_location=weather.get('geometry'),basis_mass_residual=[re,rn],depth_above_max_dsm_m=150,limitations=['Regional wind forcing is coarse MERRA-2 reanalysis, not a local observation','DSM includes vegetation and structures; not explicit canopy/building aerodynamics','Diagnostic depth-integrated model; not 3D CFD or a validated wind forecast'],hours=hours)
+    result=dict(status='DIAGNOSTIC_ONLY',date_utc=DATE,reference=[LAT,LON],cooperative_id=COOPERATIVE_ID,master_sha256=master_digest,boundary='Unverified, provisional computational extent only',domain_km=[16,16],grid=[n,n],resolution_m=dx,crs=crs,source_dsm=sources,dsm_elevation_min_m=float(z.min()),dsm_elevation_max_m=float(z.max()),weather_url=response.url,weather_grid_location=weather.get('geometry'),basis_mass_residual=[re,rn],depth_above_max_dsm_m=150,limitations=['Regional wind forcing is coarse MERRA-2 reanalysis, not a local observation','DSM includes vegetation and structures; not explicit canopy/building aerodynamics','Diagnostic depth-integrated model; not 3D CFD or a validated wind forecast'],hours=hours)
     (out/'report.json').write_text(json.dumps(result,indent=2))
     print(json.dumps(result,indent=2))
 if __name__=='__main__':
     import argparse
     parser=argparse.ArgumentParser()
     parser.add_argument('--gee-script',action='store_true',help='Print a fresh standalone GEE script without running CFD')
+    parser.add_argument('--territory',required=True,help='Cooperative of the DeltaX master')
+    parser.add_argument('--date',default=DATE,help='Day to analyse, YYYYMMDD')
     args=parser.parse_args()
+    COOPERATIVE_ID,DATE=args.territory,args.date
     if args.gee_script:
         print(gee_script())
     else:

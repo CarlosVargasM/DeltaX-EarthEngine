@@ -17,14 +17,16 @@ def features(im):
     result=ee.Image.cat(vals)
     valid=scl.eq(4).Or(scl.eq(5)).And(b.reduce(ee.Reducer.min()).gte(0)).And(result.reduce(ee.Reducer.min()).gte(0))
     return result.updateMask(valid)
-def run(region,polygon,monthly,grid_fn):
-    out=Path('rf-parallel');out.mkdir(exist_ok=True)
+def run(region,polygon,monthly,grid_fn,out='rf-parallel'):
+    out=Path(out);out.mkdir(parents=True,exist_ok=True)
     result={'status':'not_calculated','note':'Experimental sidecar; common 20 m grid, native RF, original GEE 10 m totals unchanged. Historical WorldCover labels are proxies. No separate road or species measurement.','months':[]}
     def save():
         (out/'parallel-results.json').write_text(json.dumps(result,indent=2,allow_nan=False))
     try:
         selected=[m for m in monthly['months'] if m['status']=='calculated']
         if not selected:raise ValueError('No original accepted scenes')
+        # The spatial blocks follow the UTM zone of the territory, wherever it is.
+        crs=grid_fn(polygon,20)['crsCode'] if grid_fn else 'EPSG:4326'
         # Independent reference acquisition: every scene of one historical time window, no MRV data.
         ref=region.buffer(10000,10).difference(region.buffer(2000,10),10)
         d=date.fromisoformat(selected[0]['date'])
@@ -33,7 +35,7 @@ def run(region,polygon,monthly,grid_fn):
         wc=ee.Image('ESA/WorldCover/v200/2021').select('Map')
         allowed=wc.remap(list(CLASSES),list(CLASSES),0)
         label=allowed.rename('label').toInt().updateMask(allowed.neq(0))
-        xy=ee.Image.pixelCoordinates(ee.Projection('EPSG:32616').atScale(1000))
+        xy=ee.Image.pixelCoordinates(ee.Projection(crs).atScale(1000))
         group=xy.select('x').multiply(73856093).add(xy.select('y').multiply(19349663)).abs().mod(10).rename('group').toInt()
         sample=comp.addBands(label).addBands(group).stratifiedSample(numPoints=150,classBand='label',region=ref,scale=20,seed=42,tileScale=4)
         train=sample.filter(ee.Filter.lt('group',7));val=sample.filter(ee.Filter.eq('group',7));test=sample.filter(ee.Filter.gte('group',8))

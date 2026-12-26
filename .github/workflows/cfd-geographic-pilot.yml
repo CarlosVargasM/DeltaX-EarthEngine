@@ -1,10 +1,10 @@
-name: San Carlos Dos geographic wind pilot
+name: Geographic wind diagnostic for a cooperative of the master
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'cfd/run_geographic_pilot.py'
-      - '.github/workflows/cfd-geographic-pilot.yml'
+    inputs:
+      territory:
+        description: Cooperative of the DeltaX master
+        required: true
 permissions:
   contents: read
 jobs:
@@ -19,11 +19,13 @@ jobs:
       - name: Install dependencies
         run: pip install numpy scipy requests rasterio pyproj
       - name: Run geographic diagnostic
-        run: python cfd/run_geographic_pilot.py
+        env:
+          TERRITORY: ${{ inputs.territory }}
+        run: python cfd/run_geographic_pilot.py --territory "$TERRITORY"
       - name: Upload geographic data and report
         uses: actions/upload-artifact@v4
         with:
-          name: san-carlos-dos-wind-20251201
+          name: geographic-wind-${{ inputs.territory }}
           path: cfd-output/
           if-no-files-found: error
           retention-days: 14

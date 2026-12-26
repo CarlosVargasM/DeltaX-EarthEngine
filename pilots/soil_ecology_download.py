@@ -8,10 +8,13 @@ from engine.query import initialize
 from engine.soil_ecology import SOURCES,DEPTHS,ECO,profile,summarize,ecoregions
 import panama_numeric as numeric
 
-def run(out,scope):
+def run(out,wanted=None):
     out.mkdir(parents=True,exist_ok=True)
     geoms={**territories("SV","mrv/engine"),**territories("PA","mrv/engine")}
-    if scope=="pilot":geoms={k:v for k,v in geoms.items() if k=="SV-05" or k.startswith("PA-")}
+    if wanted:
+        unknown=set(wanted)-set(geoms)
+        if unknown:raise SystemExit("Not in the master: "+", ".join(sorted(unknown)))
+        geoms={k:geoms[k] for k in wanted}
     ee=initialize(os.environ.get("GEE_PROJECT_ID"))
     db=numeric.db_open(str(out/"soil-native.sqlite"))
     if db.execute("PRAGMA integrity_check").fetchone()[0]!="ok":raise RuntimeError("Prior SQL integrity failed")
@@ -21,7 +24,7 @@ def run(out,scope):
         previous=json.loads(snapshot.read_text())
         prior={f["properties"]["id"]:f for f in previous.get("features",[])}
     quota=False
-    data={"schema_version":1,"created_at":datetime.now(timezone.utc).isoformat(),"scope":scope,"sources":{k:{"asset":v[0],"unit":v[1],"factor":v[2],"categorical":v[3],"resolution_m":250,"license":"CC-BY-SA-4.0"} for k,v in SOURCES.items()},"ecoregions_source":{"asset":ECO,"license":"CC-BY-4.0"},"features":[]}
+    data={"schema_version":1,"created_at":datetime.now(timezone.utc).isoformat(),"scope":sorted(geoms),"sources":{k:{"asset":v[0],"unit":v[1],"factor":v[2],"categorical":v[3],"resolution_m":250,"license":"CC-BY-SA-4.0"} for k,v in SOURCES.items()},"ecoregions_source":{"asset":ECO,"license":"CC-BY-4.0"},"features":[]}
     for tid,g in geoms.items():
         old=db.execute("SELECT geometry FROM territory WHERE id=?",(tid,)).fetchone()
         if old:
@@ -86,5 +89,5 @@ def run(out,scope):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--out",type=Path,required=True)
-    p.add_argument("--scope",choices=["pilot","all"],default="pilot")
-    a=p.parse_args();run(a.out,a.scope)
+    p.add_argument("--territory",action="append",help="Master ID; repeatable. Default: every territory")
+    a=p.parse_args();run(a.out,a.territory)

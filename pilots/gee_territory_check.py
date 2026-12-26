@@ -1,0 +1,136 @@
+"""Independent Google Earth Engine check of the territorial stock, for any territory of the master.
+
+The scenes are selected again in the Earth Engine catalogue, with the same model and rules, and the
+totals are compared with engine/territorial_stock.py, which reads the public Sentinel-2 archive.
+Optionally, a Random Forest trained around each cluster describes its cover. Nothing here replaces
+the published result.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
+from territorial_stock import MODEL, clusters, estimate, load_territories, month_window, support
+
+COLLECTION = "COPERNICUS/S2_SR_HARMONIZED"
+SCALE = 0.0001
+
+
+def grid(window, scale=10):
+    west, south, east, north = window["bounds"]
+    west, north = math.floor(west / scale) * scale, math.ceil(north / scale) * scale
+    return {"crsCode": f"EPSG:{window['epsg']}",
+            "dimensions": {"width": math.ceil((east - west) / scale), "height": math.ceil((north - south) / scale)},
+            "affineTransform": {"scaleX": scale, "shearX": 0, "translateX": west, "shearY": 0, "scaleY": -scale, "translateY": north}}
+
+
+def connect():
+    import ee
+    import google.auth
+    from google.auth.transport.requests import Request
+    credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine",
+                                                 "https://www.googleapis.com/auth/cloud-platform"])
+    credentials.refresh(Request())
+    ee.Initialize(credentials=credentials, project=os.environ["GEE_PROJECT_ID"])
+    return ee
+
+
+def pixels(ee, image, window):
+    from rasterio.io import MemoryFile
+    raw = image.select(["B4", "B8", "SCL"]).toInt32().unmask(-9999, sameFootprint=False)
+    blob = ee.data.computePixels({"expression": raw, "fileFormat": "GEO_TIFF", "grid": grid(window)})
+    with MemoryFile(blob) as memory, memory.open() as raster:
+        red, nir, scl = raster.read().astype(float)
+    if red.shape != window["hectares"].shape:
+        raise ValueError("Unexpected Earth Engine grid")
+    return np.where(red == -9999, np.nan, red * SCALE), np.where(nir == -9999, np.nan, nir * SCALE), scl
+
+
+def cluster_month(ee, geometry, window, month, today):
+    from shapely.geometry import mapping
+    start, end, partial = month_window(month, today)
+    region = ee.Geometry(mapping(geometry), proj="EPSG:4326", geodesic=False)
+    found = (ee.ImageCollection(COLLECTION).filterBounds(region)
+             .filterDate(start.isoformat(), (end + timedelta(days=1)).isoformat()).sort("system:time_start", False))
+    listed = found.aggregate_array("system:index").getInfo()
+    stamps = found.aggregate_array("system:time_start").getInfo()
+    row = {"month": month, "partial": partial, "status": "no_data", "scenes": len(listed), "errors": []}
+    for index, stamp in zip(listed, stamps):
+        try:
+            outcome = estimate(*pixels(ee, ee.Image(f"{COLLECTION}/{index}"), window), window["hectares"])
+        except Exception as error:
+            row["errors"].append(f"{index}: {type(error).__name__}")
+            continue
+        ok = np.isfinite(outcome["biomass_t"])
+        if outcome["coverage"] < MODEL["min_coverage"] or not ok.any():
+            continue
+        row.update(status="calculated", scene_id=index, date=datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat(),
+                   area_valid_ha=float(window["hectares"][ok].sum()), biomass_t=float(outcome["biomass_t"][ok].sum()))
+        break
+    if row["status"] != "calculated" and row["errors"]:
+        row["status"] = "processing_error"
+    return row
+
+
+def compare(rows, published):
+    """Difference against the published month. Different scenes or cover are shown, not hidden."""
+    result = []
+    for month in sorted({r["month"] for r in rows}):
+        done = [r for r in rows if r["month"] == month and r["status"] == "calculated"]
+        area, biomass = math.fsum(r["area_valid_ha"] for r in done), math.fsum(r["biomass_t"] for r in done)
+        other = next((m for m in published["months"] if m["month"] == month), None) if published else None
+        entry = {"month": month, "clusters_calculated": len(done), "area_valid_ha": round(area, 4),
+                 "biomass_t": round(biomass, 3) if done else None, "biomass_t_ha": round(biomass / area, 4) if done else None,
+                 "published_biomass_t_ha": other["biomass_t_ha"] if other else None, "difference_pct": None}
+        if done and other and other["biomass_t_ha"]:
+            entry["difference_pct"] = round(100 * (entry["biomass_t_ha"] / other["biomass_t_ha"] - 1), 3)
+        result.append(entry)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--territory", required=True, help="Identifier of the master")
+    parser.add_argument("--months", nargs="+", required=True, help="YYYY-MM")
+    parser.add_argument("--master-dir")
+    parser.add_argument("--published", default=str(Path(__file__).resolve().parents[1] / "site/territorial-stock"))
+    parser.add_argument("--random-forest", action="store_true")
+    parser.add_argument("--out", default="gee-territory-check")
+    args = parser.parse_args()
+    territories, source = load_territories(args.master_dir)
+    if args.territory not in territories:
+        parser.error("Not in the master: " + args.territory)
+    territory = territories[args.territory]
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    ee, today, rows = connect(), datetime.now(timezone.utc).date(), []
+    for name, geometry in clusters(territory["polygons"]):
+        window = support(geometry, 32600 + int((geometry.centroid.x + 180) // 6) + 1)
+        months = [{"cluster": name, **cluster_month(ee, geometry, window, m, today)} for m in args.months]
+        rows += months
+        print(json.dumps(months), flush=True)
+        if args.random_forest:
+            from shapely.geometry import mapping
+            from random_forest_parallel import run as random_forest
+            random_forest(ee.Geometry(mapping(geometry), proj="EPSG:4326", geodesic=False), mapping(geometry),
+                          {"months": months}, lambda _, scale, w=window: grid(w, scale), out / f"random-forest-{name}")
+    path = Path(args.published, args.territory + ".json")
+    published = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if published and published["territory"]["geometry_sha256"] != territory["geometry_sha256"]:
+        published = None  # The published series belongs to another version of the geometry.
+    report = {"territory": args.territory, "geometry_sha256": territory["geometry_sha256"], "master": source, "model": MODEL,
+              "source": COLLECTION, "comparison": compare(rows, published), "clusters": rows}
+    (out / f"{args.territory}.json").write_text(json.dumps(report, indent=1, allow_nan=False) + "\n", encoding="utf-8")
+    print("COMPARISON", json.dumps(report["comparison"]), flush=True)
+    if any(r["status"] == "processing_error" for r in rows):
+        raise SystemExit("Some clusters could not be processed")
+
+
+if __name__ == "__main__":
+    main()

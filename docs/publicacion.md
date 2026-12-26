@@ -1,5 +1,5 @@
 # DeltaX EarthEngine — interfaz v1
-Punto de entrada: app.py (Streamlit). Catálogo oficial, consulta de escenas, disponibilidad mensual, visualización PNG, estadísticas de bandas, exportación GeoTIFF y relieve/LiDAR. El piloto independiente San Carlos Dos confirmó adquisición y cálculo con GEE; no implica certificación del modelo ni integración con DeltaX-MRV.
+Punto de entrada: app.py (Streamlit). Catálogo oficial, consulta de escenas, disponibilidad mensual, visualización PNG, estadísticas de bandas, exportación GeoTIFF y relieve/LiDAR. La biomasa y el CO₂ almacenado de cada territorio del maestro se calculan con engine/territorial_stock.py; no implica certificación del modelo.
 
 ## Uso local autorizado
 1. Clonar este repositorio y entrar a su carpeta.

@@ -1,0 +1,33 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {readFile,readdir} from 'node:fs/promises';
+import {canonical,csv,masterState,parse,summary} from './stock-engine.mjs';
+const folder=new URL('./territorial-stock/',import.meta.url),read=async n=>JSON.parse(await readFile(new URL(n,folder),'utf8'));
+const digest=async t=>createHash('sha256').update(t).digest('hex');
+const month=(m,x={})=>({month:m,partial:false,status:'calculated',biomass_t:10,co2_t:17,area_valid_ha:1,coverage_pct:90,delta_co2_t_ha:null,...x});
+const series=months=>({schema:'deltax.territorial-stock/1',territory:{id:'T-1',geometry_sha256:'a'},months});
+
+test('published series are valid and the index matches its files',async()=>{
+  const index=await read('index.json'),files=(await readdir(folder)).filter(f=>f!=='index.json').sort();
+  assert.deepEqual(index.map(t=>t.file).sort(),files);assert.ok(index.length);
+  for(const entry of index){const d=parse(await read(entry.file));assert.equal(d.territory.id,entry.id);assert.equal(d.territory.geometry_sha256,entry.geometry_sha256);
+    for(const m of d.months.filter(m=>m.status==='calculated')){assert.ok(m.area_valid_ha<=m.area_ha+1e-6);assert.ok(Math.abs(m.co2_t-m.biomass_t*.47*44/12)<=.01);assert.ok(m.area_common_ha===null||m.area_common_ha<=m.area_valid_ha+1e-3)}}
+});
+test('missing months stay without a value and bad series are rejected',()=>{
+  parse(series([month('2026-01'),month('2026-02',{status:'no_data',biomass_t:null,co2_t:null})]));
+  assert.throws(()=>parse(series([month('2026-01',{status:'no_data'})])));
+  assert.throws(()=>parse(series([month('2026-02'),month('2026-01')])));
+  assert.throws(()=>parse({...series([month('2026-01')]),schema:'other'}));
+});
+test('summary keeps the sign of the changes',()=>{
+  const s=summary(series([month('2026-01'),month('2026-02',{delta_co2_t_ha:-2}),month('2026-03',{delta_co2_t_ha:3})]));
+  assert.equal(s.largestDrop.month,'2026-02');assert.equal(s.largestRise.month,'2026-03');assert.equal(s.latest.month,'2026-03');
+  assert.equal(summary(series([month('2026-01',{status:'no_data'})])),null);
+});
+test('a change in the master marks the series as outdated',async()=>{
+  const d=series([month('2026-01')]),rows=[{id:'T-1',reported_area_ha:5}],g=sha=>({cooperatives:{'T-1':{sha256:sha,target_ha:5}}});
+  assert.equal(await masterState(d,rows,g('a'),digest),'current');assert.equal(await masterState(d,rows,g('b'),digest),'outdated');
+  assert.equal(await masterState(d,[{id:'T-1',reported_area_ha:6}],g('a'),digest),'outdated');assert.equal(await masterState(d,[],g('a'),digest),'retired');
+  const geometry={type:'Polygon',coordinates:[[[-79.5,8.9],[1,2]]]};
+  assert.equal(canonical(geometry),'{"coordinates":[[[-79.5,8.9],[1,2]]],"type":"Polygon"}');
+  assert.equal(await masterState({...d,territory:{id:'T-1',geometry_sha256:await digest(canonical(geometry))}},rows,{additional_sites:{'T-1':{geometry}}},digest),'current');
+});
+test('CSV export',()=>assert.equal(csv(series([month('2026-01')])).split('\n').length,3));

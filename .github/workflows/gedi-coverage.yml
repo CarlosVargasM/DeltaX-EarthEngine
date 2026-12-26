@@ -1,10 +1,6 @@
 name: GEDI territorial coverage
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - pilots/gedi_coverage.py
-      - .github/workflows/gedi-coverage.yml
 permissions:
   contents: read
   id-token: write
@@ -20,7 +16,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-MRV
-          ref: 5f501587efca152145a7da2898b5b548bb7bd1fe
           path: mrv
       - uses: actions/setup-python@v5
         with:
