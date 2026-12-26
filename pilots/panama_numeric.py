@@ -82,44 +82,143 @@ def geometry(master_dir=None):
     assert out and all(g.is_valid and not g.is_empty for g in out.values())
     return out
 
-def fetch_band(db,tid,geom,source,asset,im,band):
-    import hashlib
+def workload_tag(source, target):
+    """Tag Earth Engine requests for attributable EECU monitoring, without another API call."""
+    import hashlib, re
+    tag=re.sub(r"[^A-Za-z0-9_-]", "-", f"deltax-ee-{source}-{target}").strip("-_")
+    if len(tag)>64: tag=tag[:51]+"-"+hashlib.sha256(tag.encode()).hexdigest()[:12]
+    ee.data.setWorkloadTag(tag)
+
+
+def native_grid(im,band):
+    """Use the exact legacy projection response, once per pending band and asset."""
     proj=im.select([band]).projection().getInfo()
     crs=proj.get("crs") or proj.get("wkt")
     if not crs: raise ValueError("Missing native CRS: "+str(proj))
-    a=Affine(*proj["transform"])
+    return crs,tuple(Affine(*proj["transform"]))[:6]
+
+
+def fetch_bands(db,tid,geom,source,asset,im,bands,grid):
+    """Fetch same-grid bands together; preserve each native sample, mask, dtype and SQL key.
+
+    The caller owns the transaction. Unlike the former implementation, a tile that has
+    no intersecting native cell is never sent to Earth Engine. All boundary-touching
+    cells still use the same polygon-intersection predicate.
+    """
+    import hashlib
+    from shapely.ops import transform
+    from shapely.geometry import Polygon, box
+    from shapely.prepared import prep
+    crs,coefficients=grid
+    a=Affine(*coefficients)
     gridid=hashlib.sha256(json.dumps([crs,list(a)[:6]]).encode()).hexdigest()
     db.execute("INSERT OR IGNORE INTO grid VALUES(?,?,?)",(gridid,crs,json.dumps(list(a)[:6])))
-    # Use source grid exactly. Select cells intersecting polygon, including coarse cells.
-    from shapely.ops import transform
-    from shapely.geometry import Polygon
-    from shapely.prepared import prep
     gg=transform(Transformer.from_crs("EPSG:4326",crs,always_xy=True).transform,geom)
     pix=transform(lambda x,y: (~a)*(x,y),gg)
     x0,y0,x1,y1=pix.bounds
     x0,y0,x1,y1=math.floor(x0),math.floor(y0),math.ceil(x1),math.ceil(y1)
     pg=prep(pix)
-    expected=valid=0
-    db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
+    stats={band:[0,0] for band in bands}
+    for band in bands:
+        db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
+    # Unique aliases preserve the original independent values and masks per band.
+    # addBands does not resample; the requested grid is the common native grid.
+    expression=None
+    for index,band in enumerate(bands):
+        b=im.select([band])
+        pair=b.unmask(0,False).rename(f"v{index}").addBands(b.mask().unmask(0,False).rename(f"m{index}"))
+        expression=pair if expression is None else expression.addBands(pair)
+    workload_tag(source,tid)
+    requests=skipped=0
     for y in range(y0,y1,128):
         for x in range(x0,x1,128):
             w,h=min(128,x1-x),min(128,y1-y)
+            if not pg.intersects(box(x,y,x+w,y+h)):
+                skipped+=1
+                continue
+            cells=[(i,j,x+j,y+i) for i in range(h) for j in range(w)
+                   if pg.intersects(Polygon([(x+j,y+i),(x+j+1,y+i),(x+j+1,y+i+1),(x+j,y+i+1)]))]
+            if not cells:
+                skipped+=1
+                continue
             aa=a*Affine.translation(x,y)
-            b=im.select([band])
-            expression=b.unmask(0,False).rename("v").addBands(b.mask().unmask(0,False).rename("valid"))
             arr=ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},**({"crsWkt":crs} if not crs.startswith("EPSG:") else {"crsCode":crs})}})
-            db.execute("INSERT OR REPLACE INTO variable VALUES(?,?,?,?,?)",(source,asset,band,gridid,str(arr["v"].dtype)))
-            rows=[]
-            for i in range(h):
-                for j in range(w):
-                    c,r=x+j,y+i
-                    if not pg.intersects(Polygon([(c,r),(c+1,r),(c+1,r+1),(c,r+1)])):continue
-                    v=arr["v"][i,j].item()
-                    ok=bool(arr["valid"][i,j]>0 and math.isfinite(v))
+            requests+=1
+            for index,band in enumerate(bands):
+                values,masks=arr[f"v{index}"],arr[f"m{index}"]
+                db.execute("INSERT OR REPLACE INTO variable VALUES(?,?,?,?,?)",(source,asset,band,gridid,str(values.dtype)))
+                rows=[]
+                for i,j,c,r in cells:
+                    v=values[i,j].item()
+                    ok=bool(masks[i,j]>0 and math.isfinite(v))
                     rows.append((tid,source,asset,band,gridid,c,r,v if ok else None,int(ok)))
-                    expected+=1;valid+=int(ok)
-            db.executemany("INSERT INTO observation VALUES(?,?,?,?,?,?,?,?,?)",rows)
-    return expected,valid
+                    stats[band][0]+=1;stats[band][1]+=int(ok)
+                db.executemany("INSERT INTO observation VALUES(?,?,?,?,?,?,?,?,?)",rows)
+    print("EE_REQUESTS",json.dumps({"territory":tid,"source":source,"asset":asset,"bands":bands,
+                                     "compute_pixels":requests,"empty_tiles_skipped":skipped}),flush=True)
+    return {band:tuple(counts) for band,counts in stats.items()}
+
+
+def fetch_band(db,tid,geom,source,asset,im,band):
+    """Compatibility entry point for independent single-band callers."""
+    workload_tag(source,tid)
+    return fetch_bands(db,tid,geom,source,asset,im,[band],native_grid(im,band))[band]
+
+
+def extract_asset(db,geoms,source,asset,im,bands):
+    """Reuse successful band records, group only exact-grid pending bands and commit atomically.
+
+    An ordinary mixed-band Earth Engine error falls back to independent bands.
+    A daily quota rejection is propagated without another request.
+    """
+    done={(tid,band) for tid,band in db.execute(
+        "SELECT territory,band FROM progress WHERE source=? AND asset=? AND status='done'",(source,asset))}
+    pending={tid:[band for band in bands if (tid,band) not in done] for tid in geoms}
+    failed=0
+
+    def record_error(tid,band,ex):
+        nonlocal failed
+        failed+=1
+        db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"error",None,None,str(ex)[:2000]))
+        db.commit()
+        print("ERROR",tid,source,asset,band,str(ex)[:400],flush=True)
+
+    groups={}
+    workload_tag(source,"projection")
+    for band in bands:
+        targets=[tid for tid in geoms if band in pending[tid]]
+        if not targets: continue
+        try:
+            grid=native_grid(im,band)
+        except Exception as ex:
+            for tid in targets: record_error(tid,band,ex)
+            if "daily_eecu_usage_time" in str(ex): raise
+            continue
+        groups.setdefault(grid,[]).append(band)
+
+    def process(tid,group,grid):
+        try:
+            counts=fetch_bands(db,tid,geoms[tid],source,asset,im,group,grid)
+            for band,(e,v) in counts.items():
+                db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"done",e,v,None))
+            db.commit()
+            for band,(e,v) in counts.items(): print("DONE",tid,source,asset,band,e,v,flush=True)
+        except Exception as ex:
+            db.rollback()
+            if "daily_eecu_usage_time" in str(ex):
+                for band in group: record_error(tid,band,ex)
+                raise
+            if len(group)>1 and isinstance(ex,ee.EEException):
+                print("EE_GROUP_FALLBACK",tid,source,asset,group,str(ex)[:400],flush=True)
+                for band in group: process(tid,[band],grid)
+            else:
+                for band in group: record_error(tid,band,ex)
+
+    for grid,group in groups.items():
+        for tid in geoms:
+            todo=[band for band in group if band in pending[tid]]
+            if todo: process(tid,todo,grid)
+    return failed
 
 def run(args):
     creds,_=google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine","https://www.googleapis.com/auth/cloud-platform"])
@@ -132,6 +231,7 @@ def run(args):
     for source,kind,coll in SOURCES:
         if args.source and source!=args.source:continue
         try:
+            workload_tag(source,"catalog")
             if kind=="S": imgs=[ee.Image(coll)]
             else:
                 c=ee.ImageCollection(coll).filterBounds(allgeom)
@@ -150,25 +250,14 @@ def run(args):
                 for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","", "no_acquisition",0,0,None))
                 db.commit()
             for im in imgs:
+                workload_tag(source,"metadata")
                 info=im.getInfo(); props=info.get("properties",{})
                 asset=info.get("id") or props.get("system:index") or coll
                 stamp=props.get("system:time_start")
                 db.execute("INSERT OR IGNORE INTO acquisition VALUES(?,?,?,?,?,?)",(source,asset,str(stamp) if stamp is not None else None,kind,coll,json.dumps(props,default=str)))
                 db.commit()
                 bands=[b["id"] for b in info["bands"]]
-                for band in bands:
-                    for tid,g in geoms.items():
-                        old=db.execute("SELECT status FROM progress WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band)).fetchone()
-                        if old and old[0]=="done":continue
-                        try:
-                            e,v=fetch_band(db,tid,g,source,asset,im,band)
-                            db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"done",e,v,None));db.commit()
-                            print("DONE",tid,source,asset,band,e,v,flush=True)
-                        except Exception as ex:
-                            db.rollback();failed+=1
-                            db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"error",None,None,str(ex)[:2000]));db.commit()
-                            print("ERROR",tid,source,asset,band,str(ex)[:400],flush=True)
-                            if "daily_eecu_usage_time" in str(ex): raise
+                failed+=extract_asset(db,geoms,source,asset,im,bands)
         except Exception as ex:
             failed+=1
             for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","","error",None,None,str(ex)[:2000]))
@@ -180,3 +269,4 @@ def run(args):
     if failed:raise SystemExit(1)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01");p.add_argument("--source",choices=[s[0] for s in SOURCES]);p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
+
