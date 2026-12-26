@@ -1,0 +1,53 @@
+name: Preserve other audited numeric SQL
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/preserve-other-numeric-sql.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import pathlib,sqlite3,hashlib,gzip,json,shutil,subprocess,tempfile,zipfile,os
+          ids=[17923155067,17923026772,17922752171,17922419425,17922047905,16798504938,16797143859,16797139287,16796819565]
+          for aid in ids:
+              with tempfile.TemporaryDirectory() as d:
+                  z=pathlib.Path(d)/'a.zip'
+                  with z.open('wb') as f:subprocess.run(['gh','api',f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{aid}/zip"],stdout=f,check=True)
+                  with zipfile.ZipFile(z) as arc:
+                      for m in arc.infolist():
+                          if m.is_dir():continue
+                          with arc.open(m) as src:
+                              if src.read(16)!=b'SQLite format 3\x00':continue
+                          p=pathlib.Path(d)/'native.sqlite'
+                          with arc.open(m) as src,p.open('wb') as dst:shutil.copyfileobj(src,dst)
+                          with sqlite3.connect(p.as_uri()+'?mode=ro',uri=True) as db:
+                              assert db.execute('pragma integrity_check').fetchall()==[('ok',)]
+                              n=db.execute('select count(*) from observation').fetchone()[0]
+                              sources=[r[0] for r in db.execute('select distinct source from acquisition')]
+                              territories=[r[0] for r in db.execute('select id from territory')]
+                          with p.open('rb') as f:sha=hashlib.file_digest(f,'sha256').hexdigest()
+                          root=pathlib.Path('data/native-archives/recovered')/sha
+                          root.mkdir(parents=True,exist_ok=True)
+                          target=root/'native.sqlite.gz'
+                          with p.open('rb') as src,target.open('wb') as raw:
+                              with gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0) as dst:shutil.copyfileobj(src,dst)
+                          with gzip.open(target,'rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==sha
+                          assert target.stat().st_size<95*1024*1024
+                          manifest={'artifact':aid,'original_name':m.filename,'sha256':sha,'observations':n,'sources':sources,'territories':territories,'sqlite_bytes':p.stat().st_size,'compressed_bytes':target.stat().st_size}
+                          (root/f'manifest-{aid}.json').write_text(json.dumps(manifest,indent=2)+'\n')
+                          print(json.dumps(manifest),flush=True)
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -f data/native-archives/recovered/
+          git diff --cached --quiet && exit 0
+          git commit -m "Preserve remaining audited numeric SQL snapshots"
+          git push origin HEAD:fix/archive-query-efficiency
