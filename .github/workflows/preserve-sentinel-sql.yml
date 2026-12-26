@@ -1,0 +1,41 @@
+name: Preserve validated Sentinel SQL
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/preserve-sentinel-sql.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17940071752/zip" > candidate.zip
+          unzip -q candidate.zip
+          python - <<'PY'
+          import sqlite3, pathlib, hashlib, gzip, json, shutil
+          p=pathlib.Path('PA-s2_l2.sqlite')
+          with sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True) as db:
+              assert db.execute('pragma integrity_check').fetchall()==[('ok',)]
+              assert db.execute('select count(*) from observation').fetchone()[0]==1268767
+          with p.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
+          root=pathlib.Path('data/native-archives/sentinel/PA')/sha
+          root.mkdir(parents=True,exist_ok=True)
+          target=root/'PA-s2_l2.sqlite.gz'
+          with p.open('rb') as src,target.open('wb') as raw:
+              with gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0) as dst:shutil.copyfileobj(src,dst)
+          with gzip.open(target,'rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==sha
+          assert target.stat().st_size<95*1024*1024
+          (root/'manifest.json').write_text(json.dumps({'source_artifact':17940071752,'sqlite_sha256':sha,'sqlite_bytes':p.stat().st_size,'compressed_bytes':target.stat().st_size,'observations':1268767,'file':target.name},indent=2)+'\n')
+          print((root/'manifest.json').read_text())
+          PY
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -f data/native-archives/sentinel/PA/
+          git diff --cached --quiet && exit 0
+          git commit -m "Preserve verified Panama Sentinel numeric SQL snapshot"
+          git push origin HEAD:fix/archive-query-efficiency
