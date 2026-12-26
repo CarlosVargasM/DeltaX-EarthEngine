@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {readFile,readdir} from 'node:fs/promises';
-import {canonical,csv,masterState,parse,summary} from './stock-engine.mjs';
+import {canonical,csv,masterState,parse,references,summary} from './stock-engine.mjs';
 const folder=new URL('./territorial-stock/',import.meta.url),read=async n=>JSON.parse(await readFile(new URL(n,folder),'utf8'));
 const digest=async t=>createHash('sha256').update(t).digest('hex');
 const month=(m,x={})=>({month:m,partial:false,status:'calculated',biomass_t:10,co2_t:17,area_valid_ha:1,coverage_pct:90,delta_co2_t_ha:null,...x});
@@ -29,6 +29,10 @@ test('a change in the master marks the series as outdated',async()=>{
   const geometry={type:'Polygon',coordinates:[[[-79.5,8.9],[1,2]]]};
   assert.equal(canonical(geometry),'{"coordinates":[[[-79.5,8.9],[1,2]]],"type":"Polygon"}');
   assert.equal(await masterState({...d,territory:{id:'T-1',geometry_sha256:await digest(canonical(geometry))}},rows,{additional_sites:{'T-1':{geometry}}},digest),'current');
+});
+test('independent estimates need the same geometry',()=>{
+  const d=series([month('2026-01')]),esa=sha=>({territories:{'T-1':{geometry_sha256:sha,years:[{year:2023,status:'calculated',biomass_t_ha:1,biomass_sd_t_ha:1},{year:2024,status:'calculated',biomass_t_ha:7,biomass_sd_t_ha:5},{year:2025,status:'no_data'}]}}});
+  assert.deepEqual(references(d,esa('a')).esa,{year:2024,value:7,sd:5});assert.equal(references(d,esa('b')).esa,null);assert.deepEqual(references(d),{esa:null,lidar:null});
 });
 test('CSV export',()=>assert.equal(csv(series([month('2026-01')])).split('\n').length,3));
 test('years are compared through the same complete month',()=>{

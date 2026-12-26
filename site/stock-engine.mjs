@@ -49,3 +49,11 @@ export function csv(d){
   const fields=['month','partial','status','area_ha','area_valid_ha','coverage_pct','ndvi_mean','biomass_t','biomass_t_ha','co2_t','co2_t_ha','area_common_ha','delta_biomass_t','delta_co2_t','delta_co2_t_ha','first_scene_utc','last_scene_utc'];
   return ['territory',...fields].join(',')+'\n'+d.months.map(m=>[d.territory.id,...fields.map(f=>m[f]??'')].join(',')).join('\n')+'\n';
 }
+
+// Independent estimates that DeltaX-MRV publishes for the same geometry; a different geometry gives nothing.
+export function references(d,esa,lidar){
+  const same=t=>t&&t.geometry_sha256===d.territory.geometry_sha256?t:null,map=same(esa?.territories?.[d.territory.id]),flight=same(lidar?.territories?.[d.territory.id]);
+  const year=map?.years.filter(y=>y.status==='calculated').at(-1);
+  return {esa:year?{year:year.year,value:year.biomass_t_ha,sd:year.biomass_sd_t_ha}:null,
+    lidar:flight?{date:flight.heights.acquisition,value:flight.lidar.biomass_t_ha,error:flight.lidar.plot_rmse_t_ha,ha:flight.lidar.measured_ha}:null};
+}
