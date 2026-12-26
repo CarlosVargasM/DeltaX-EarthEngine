@@ -22,7 +22,9 @@ export function summary(d){
   const rows=d.months.filter(m=>m.status==='calculated'),changes=rows.filter(m=>number(m.delta_co2_t_ha)),by=(a,b)=>a.delta_co2_t_ha-b.delta_co2_t_ha;
   if(!rows.length)return null;
   const cover=rows.map(m=>m.coverage_pct);
-  return {latest:rows.at(-1),calculated:rows.length,total:d.months.length,minCoverage:Math.min(...cover),maxCoverage:Math.max(...cover),
+  // The estimate follows the seasonal greenness, so years are compared through the same month.
+  const last=rows.filter(m=>!m.partial&&number(m.co2_t_ha)).at(-1),before=last&&rows.find(m=>m.month===`${last.month.slice(0,4)-1}${last.month.slice(4)}`);
+  return {sameMonth:before&&number(before.co2_t_ha)?[before,last]:null,latest:rows.at(-1),calculated:rows.length,total:d.months.length,minCoverage:Math.min(...cover),maxCoverage:Math.max(...cover),
     largestDrop:changes.filter(m=>m.delta_co2_t_ha<0).sort(by)[0]??null,largestRise:changes.filter(m=>m.delta_co2_t_ha>0).sort(by).at(-1)??null};
 }
 
