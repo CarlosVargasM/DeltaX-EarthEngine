@@ -1,8 +1,5 @@
 name: Archive additional LiDAR SQL
 on:
-  push:
-    paths:
-      - .github/workflows/lidar-additional-archive.yml
   workflow_dispatch:
   workflow_run:
     workflows: ["Additional LiDAR incremental"]
@@ -24,8 +21,12 @@ jobs:
       - name: Recover and verify SQL
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id || '51683137805' }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
+          # Started by hand: use the latest successful extraction.
+          if [ -z "$RUN_ID" ]; then
+            export RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lidar-additional-incremental.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+          fi
           mkdir -p data/lidar/additional
           for country in PA SV; do
             id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq ".artifacts[] | select(.name==\"additional-lidar-$country\" and .expired==false) | .id")
