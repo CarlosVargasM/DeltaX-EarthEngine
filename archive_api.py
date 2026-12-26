@@ -103,7 +103,7 @@ def scene_search(req:SceneSearch):
     try:
         territories={k:shape(json.loads(g)) for k,g in db.execute("SELECT id,geometry FROM territory")}
         selected={k for k,g in territories.items() if g.intersects(area)}
-        for asset,stamp,meta in db.execute("SELECT asset,stamp,metadata FROM acquisition WHERE source='s2_l2'"):
+        for asset,stamp,meta in db.execute("SELECT asset,stamp,metadata FROM acquisition WHERE source='s2_l2' AND stamp BETWEEN ? AND ?",(start,end)):
             if not stamp or not start<=float(stamp)<=end:continue
             p=json.loads(meta or "{}");fp=p.get("system:footprint")
             if not fp:continue
