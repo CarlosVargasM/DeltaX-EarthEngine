@@ -1,0 +1,33 @@
+name: Restore numeric SQL regression
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/restore-numeric-regression.yml','restore_numeric_archives.py']
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python restore_numeric_archives.py --dest "$RUNNER_TEMP/earth-sql"
+      - run: pip install fastapi affine pyproj shapely
+      - env:
+          DELTAX_EE_SQL_DIR: ${{ runner.temp }}/earth-sql
+        run: |
+          python - <<'PY'
+          import archive_api,sqlite3
+          from contextlib import closing
+          paths=archive_api.archive_paths()
+          assert len(paths)==10,len(paths)
+          total=0
+          for p in paths:
+              with closing(sqlite3.connect(p.as_uri()+'?mode=ro',uri=True)) as db:
+                  n=db.execute('select count(*) from observation').fetchone()[0]
+                  total+=n
+                  print(p.name,n)
+          assert total==1404901,total
+          print('CATALOG',archive_api.collections())
+          print('VERIFIED',len(paths),total)
+          PY
