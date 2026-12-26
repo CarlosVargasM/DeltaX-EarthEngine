@@ -193,10 +193,23 @@ def comparison(a,b):
         report[k]={'rms_difference':diff,'rms_reference':ref,'relative':diff/max(ref,floors[k])}
     return report
 
-def run_refinement(root,tid,out):
+def converged(trial):
+    return all(v['relative']<=.05 for v in trial['comparison_with_previous'].values())
+
+def frame_at(folder,seconds):
+    """Saved frame closest to an instant."""
+    def distance(path):
+        with np.load(path) as f:return abs(float(f['time_s'])-seconds)
+    return min(sorted(folder.glob('frame_*.npz')),key=distance)
+
+def summary(report):
+    return ', '.join(f"{k} {100*v['relative']:.1f} %" for k,v in report.items())
+
+def run_refinement(root,tid,out,levels=(15.,7.5,3.75)):
+    """Halve the vertical spacing until two consecutive meshes agree. At least three meshes are always compared."""
     out.mkdir(parents=True,exist_ok=True)
-    trials=[];previous=None
-    for dz in (15.,7.5,3.75):
+    trials=[];previous=None;previous_half=None
+    for dz in levels:
         cfg,meta,geom,inside,layers=prepare(root,tid,dz)
         dest=out/'vertical_trials'/('dz_'+str(dz))
         dest.mkdir(parents=True,exist_ok=False)
@@ -209,12 +222,18 @@ def run_refinement(root,tid,out):
         if not result['diagnostics']['numerical_acceptance']:raise RuntimeError('numerical rejection at dz='+str(dz))
         last=sorted((dest/'runs'/result['run_id']).glob('frame_*.npz'))[-1]
         current=final_metrics(last,inside)
+        # Rain falls at 5 m/s: after 30 s almost none is left in the column. The same fields at 15 s are
+        # reported as information only and never decide the acceptance.
+        half=final_metrics(frame_at(dest/'runs'/result['run_id'],15.),inside)
         trial={'dz_m':dz,'grid_shape':meta['grid_shape'],'run_id':result['run_id'],'numerical':result['diagnostics']}
-        if previous is not None:trial['comparison_with_previous']=comparison(previous,current)
-        trials.append(trial);previous=current
+        if previous is not None:
+            trial['comparison_with_previous']=comparison(previous,current)
+            trial['information_at_15_s']=comparison(previous_half,half)
+            print('::notice title=Vertical refinement '+tid+' dz '+str(dz)+' m::30 s: '+summary(trial['comparison_with_previous'])+' | 15 s, information only: '+summary(trial['information_at_15_s']),flush=True)
+        trials.append(trial);previous=current;previous_half=half
         (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress'},indent=2,allow_nan=False))
-    pair=trials[-1]['comparison_with_previous']
-    accepted=all(v['relative']<=.05 for v in pair.values())
+        if len(trials)>=3 and converged(trial):break
+    accepted=converged(trials[-1])
     report={'horizontal_m':10,'trials':trials,'relative_rms_threshold':.05,
             'status':'converged_screening' if accepted else 'not_converged',
             'selected_dz_m':trials[-1]['dz_m'] if accepted else None,
@@ -229,5 +248,6 @@ def run_refinement(root,tid,out):
     build_view(out,root,out/(tid+'-CFD.html'))
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
-    run_refinement(a.root,a.territory,a.out)
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--territory',choices=NAMES,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--levels',type=float,nargs='+',default=[15.,7.5,3.75],help='Vertical spacings in metres, each half of the previous one');a=p.parse_args()
+    if len(a.levels)<3 or any(abs(x/y-2)>1e-9 for x,y in zip(a.levels,a.levels[1:])):p.error('at least three spacings, each half of the previous one')
+    run_refinement(a.root,a.territory,a.out,a.levels)
