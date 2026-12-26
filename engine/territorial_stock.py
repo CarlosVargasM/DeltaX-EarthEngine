@@ -368,6 +368,29 @@ def run(identifiers, first, last, master_dir=None, workers=16, today=None):
     return {ident: {**common, **summarize(territories[ident], keys[ident], areas, monthly)} for ident in selected}
 
 
+def previous_month(month):
+    year, number = map(int, month.split("-"))
+    return f"{year - 1}-12" if number == 1 else f"{year}-{number - 1:02d}"
+
+
+def extend(published, calculated):
+    """Published months followed by the new ones. The first calculated month is the last published one that is kept:
+    it must be identical, because the change of the next month was measured against it."""
+    first = calculated["months"][0]["month"]
+    if any(published[k] != calculated[k] for k in ("schema", "model", "imagery", "territory")):
+        raise ValueError("Different master geometry or model: calculate the complete period again")
+    shared = next((m for m in published["months"] if m["month"] == first), None)
+    if shared is None:
+        raise ValueError("The periods do not meet")
+    if published["months"][-1]["month"] > calculated["months"][-1]["month"]:
+        raise ValueError("The new period must reach the last published month")
+    fields = ("partial", "status", "area_valid_ha", "biomass_t", "scenes")
+    if any(shared[k] != calculated["months"][0][k] for k in fields):
+        raise ValueError(f"{first} changed since it was published: start from that month")
+    kept = [m for m in published["months"] if m["month"] <= first]
+    return {**calculated, "months": kept + calculated["months"][1:]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--territory", nargs="+", default=["all"], help="Identifiers of the master, or all")
@@ -376,9 +399,12 @@ def main():
     parser.add_argument("--master-dir", help="Local copy of DeltaX-MRV/engine; the published master is read by default")
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--extend", action="store_true", help="Keep the months already in --out that precede --start")
     args = parser.parse_args()
-    results = run(args.territory, args.start, args.end, args.master_dir, args.workers)
     out = Path(args.out)
+    results = run(args.territory, previous_month(args.start) if args.extend else args.start, args.end, args.master_dir, args.workers)
+    if args.extend:
+        results = {i: extend(json.loads((out / (i + ".json")).read_text(encoding="utf-8")), r) for i, r in results.items()}
     out.mkdir(parents=True, exist_ok=True)
     for ident, result in results.items():
         temporary = out / (ident + ".tmp")

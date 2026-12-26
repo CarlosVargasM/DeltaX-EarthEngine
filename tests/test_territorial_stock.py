@@ -111,5 +111,24 @@ class Repository(unittest.TestCase):
                         self.assertFalse(word in text, f"{path}: {word}")
 
 
+class ExtendTests(unittest.TestCase):
+    @staticmethod
+    def series(*months, geometry="a"):
+        rows = [{"month": m, "partial": False, "status": "calculated", "area_valid_ha": 1.0, "biomass_t": b, "scenes": [m]} for m, b in months]
+        return {"schema": "s", "model": {}, "imagery": {}, "territory": {"geometry_sha256": geometry}, "months": rows}
+
+    def test_history_is_kept_and_new_months_follow(self):
+        joined = ts.extend(self.series(("2025-11", 1), ("2025-12", 2), ("2026-01", 3)), self.series(("2025-12", 2), ("2026-01", 4), ("2026-02", 5)))
+        self.assertEqual([(m["month"], m["biomass_t"]) for m in joined["months"]], [("2025-11", 1), ("2025-12", 2), ("2026-01", 4), ("2026-02", 5)])
+        self.assertEqual(ts.previous_month("2026-01"), "2025-12")
+
+    def test_series_that_cannot_be_joined_are_rejected(self):
+        old = self.series(("2025-11", 1), ("2025-12", 2))
+        for new in (self.series(("2025-12", 9), ("2026-01", 4)), self.series(("2026-01", 4)),
+                    self.series(("2025-11", 1)), self.series(("2025-12", 2), ("2026-01", 4), geometry="b")):
+            with self.assertRaises(ValueError):
+                ts.extend(old, new)
+
+
 if __name__ == "__main__":
     unittest.main()

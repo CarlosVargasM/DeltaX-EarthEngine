@@ -12,6 +12,10 @@ on:
       end:
         description: Last month, YYYY-MM
         required: true
+      extend:
+        description: Keep the published months before the first one
+        type: boolean
+        default: true
 permissions:
   contents: write
   actions: write
@@ -35,9 +39,10 @@ jobs:
           TERRITORY: ${{ inputs.territory }}
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
+          EXTRA: ${{ inputs.extend && '--extend' || '' }}
         run: |
           read -r -a IDS <<< "$TERRITORY"
-          python engine/territorial_stock.py --territory "${IDS[@]}" --start "$START" --end "$END" --out site/territorial-stock
+          python engine/territorial_stock.py --territory "${IDS[@]}" --start "$START" --end "$END" --out site/territorial-stock $EXTRA
       - name: Publish the series and the website
         env:
           GH_TOKEN: ${{ github.token }}
