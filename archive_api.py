@@ -155,10 +155,24 @@ def observations(territory:str,source:str,band:str|None=None):
     mounts={"s2_l2":"DELTAX_EE_S2_SQL","dem_copernicus":"DELTAX_EE_DEM_SQL"}
     configured=os.environ.get(mounts.get(source,"")) if source in mounts else None
     # Additional original SQL partitions may be mounted by product in a private archive directory.
+    candidates=[Path(configured)] if configured else []
+    root=os.environ.get("DELTAX_EE_SQL_DIR")
+    if source.replace("_","").isalnum():
+        for directory in ([Path(root)] if root else [])+[Path(__file__).resolve().parent/"data"]:
+            candidates.extend(sorted(directory.glob("*-"+source+".sqlite")))
+    configured=None
+    for candidate in dict.fromkeys(candidates):
+        if not candidate.is_file():continue
+        try:
+            with sqlite3.connect(candidate.resolve().as_uri()+"?mode=ro",uri=True) as probe:
+                if probe.execute("SELECT 1 FROM territory WHERE id=?",(territory,)).fetchone():
+                    configured=str(candidate)
+                    break
+        except sqlite3.Error as e:
+            raise HTTPException(503,"EarthEngine archive schema unavailable") from e
     if not configured:
-        root=os.environ.get("DELTAX_EE_SQL_DIR")
-        if root and source.replace("_","").isalnum():configured=str(Path(root)/("panama-"+source+".sqlite"))
-    if not configured or not Path(configured).is_file():raise HTTPException(503,"Requested native SQL archive not mounted")
+        if any(p.is_file() for p in candidates):raise HTTPException(404,"Territory absent from EarthEngine archive")
+        raise HTTPException(503,"Requested native SQL archive not mounted")
     db=sqlite3.connect(Path(configured).resolve().as_uri()+"?mode=ro",uri=True,check_same_thread=False)
     db.row_factory=sqlite3.Row
     try:
