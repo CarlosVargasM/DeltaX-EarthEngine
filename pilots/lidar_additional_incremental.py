@@ -45,6 +45,7 @@ def main():
                     db.commit()
                 except Exception as e:
                     db.rollback();errors+=1
+                    print(f"::error::{product} {gid} {type(e).__name__}: {str(e)[:200]}",flush=True)
                     db.execute("INSERT OR REPLACE INTO granule VALUES(?,?,?,?,?,?)",(product,gid,None,None,"error",str(e)))
                     db.commit()
             status="partial_error" if errors else "complete" if candidates else "no_acquisitions"

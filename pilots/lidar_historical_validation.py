@@ -11,10 +11,11 @@ end=(datetime.now(ZoneInfo("America/Santiago")).date()-timedelta(days=1)).isofor
 sha=hashlib.sha256(json.dumps({k:mapping(v) for k,v in geoms.items()},sort_keys=True).encode()).hexdigest()
 assert earthaccess.login(strategy="environment",persist=False).authenticated
 products={"ATL03":"ATL03","GEDI02_A":"GEDI02_A","GEDI02_B":"GEDI02_B","GEDI04_A":"GEDI_L4A_AGB_Density_V2_1_2056"}
-errors=[]
+errors={}
 for product,short in products.items():
     with open_db("validation/"+product+".sqlite",geoms,sha) as db:
         found=False
+        reasons=[]
         candidates={}
         for g in geoms.values():
             for item in earthaccess.search_data(short_name=short,bounding_box=tuple(g.bounds),temporal=("2020-01-01",end),count=-1):
@@ -40,7 +41,8 @@ for product,short in products.items():
             except Exception as e:
                 db.rollback()
                 print(product,gid,type(e).__name__,str(e)[:200],flush=True)
-                if isinstance(e,KeyError): break
-        if not found: errors.append(product)
-print("Unvalidated:",errors,flush=True)
+                reasons.append(f"{gid} {type(e).__name__} {str(e)[:120]}")
+                if len(reasons)==5: break  # one incomplete granule does not invalidate the product
+        if not found: errors[product]=f"{len(candidates)} candidates; "+("; ".join(reasons) or "no sample inside the territories")
+for product,reason in errors.items(): print(f"::error::{product} not validated: {reason}",flush=True)
 if errors: raise SystemExit(1)

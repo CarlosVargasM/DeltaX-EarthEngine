@@ -34,10 +34,12 @@ jobs:
             unzip -o "$country.zip" -d data/lidar/additional
           done
           python - <<'PY'
-          import sqlite3, pathlib, hashlib, json, os
+          import sqlite3, pathlib, hashlib, json, os, urllib.request
           root=pathlib.Path("data/lidar/additional")
           manifest={"run_id":os.environ["RUN_ID"],"countries":{}}
-          for country,n in [("PA",3),("SV",25)]:
+          master=json.load(urllib.request.urlopen("https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/main/engine/DeltaX-Master-Cooperatives.json",timeout=60))
+          for country in ("PA","SV"):
+              n=sum(r["country"]==country for r in master)
               p=root/f"{country}-additional-lidar.sqlite"
               with sqlite3.connect(p.resolve().as_uri()+"?mode=ro",uri=True) as db:
                   assert db.execute("pragma integrity_check").fetchone()==("ok",)
