@@ -1,6 +1,6 @@
 {
   "schema": "deltax.forest-reference-strata/1",
-  "retrieved_at": "2026-12-26T21:15:31.180426+00:00",
+  "retrieved_at": "2026-12-26T21:18:06.130395+00:00",
   "master_sha256": "4ababda66fdf24a30bcc7120ebb757b8d44ec41f825361de0143165f1947de1d",
   "area_crs": "EPSG:6933",
   "sources": {
@@ -165,13 +165,29 @@
       ]
     },
     "gez": {
-      "status": "unavailable",
+      "status": "available",
       "source_url": "https://gfw2-data.s3.amazonaws.com/climate/carbon_model/fao_ecozones/fao_ecozones_fra_2000_continents_assigned_dissolved_FINAL_20180906.zip",
-      "error": "Unresolved source label field: ['ATTRIBUTE', 'continent', 'emisEcozon', 'area_sqkm', 'GEZ_TERM', 'gainEcozon', 'continNumb', 'gainEcoCon']",
+      "reference_year": 2000,
+      "source": "FAO FRA 2000 ecological zones processed by WRI (2018)",
+      "sha256": "eb79dc6dac09c702c8dcf44e2ff16785be890283c75ec5f264a2354f9dd77a3e",
       "catalog": "https://data.apps.fao.org/map/catalog/static/api/records/2fb209d0-fd34-4e5e-a3d8-a13c241eb61b",
-      "catalog_error": "502 Server Error: Bad Gateway for url: https://data.apps.fao.org/map/catalog/static/api/records/2fb209d0-fd34-4e5e-a3d8-a13c241eb61b"
+      "catalog_error": "502 Server Error: Bad Gateway for url: https://data.apps.fao.org/map/catalog/static/api/records/2fb209d0-fd34-4e5e-a3d8-a13c241eb61b",
+      "layer": "fao_ecozones_fra_2000_continents_assigned_dissolved_FINAL_20180906.shp",
+      "label_field": "GEZ_TERM",
+      "fields": [
+        "ATTRIBUTE",
+        "continent",
+        "emisEcozon",
+        "area_sqkm",
+        "GEZ_TERM",
+        "gainEcozon",
+        "continNumb",
+        "gainEcoCon"
+      ],
+      "crs": "EPSG:4326"
     }
   },
+  "landcover_original_retrieved_at": "2026-12-26T21:15:31.180426+00:00",
   "scope": "Mapped reference only; no current field verification, origin or shade inference; no satellite observations acquired. Independent land cover and ecozone marginal areas, not their joint intersection.",
   "territories": {
     "SV-01": {
@@ -203,13 +219,15 @@
       },
       "ecological_zone": {
         "area_ha": 98.22397646142849,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 98.22397646142849
+        },
+        "classified_ha": 98.22397646142849,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 98.22397646142849,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-02": {
@@ -241,13 +259,17 @@
       },
       "ecological_zone": {
         "area_ha": 139.91493788410372,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 22.788108754139248,
+          "Tropical moist deciduous forest": 114.48361067730889,
+          "Tropical mountain system": 2.6432184526563125
+        },
+        "classified_ha": 139.91493788410446,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 139.91493788410372,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-03": {
@@ -282,13 +304,15 @@
       },
       "ecological_zone": {
         "area_ha": 595.2783214243058,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 595.2783214243058
+        },
+        "classified_ha": 595.2783214243058,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 595.2783214243058,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-04": {
@@ -322,13 +346,15 @@
       },
       "ecological_zone": {
         "area_ha": 389.758542235367,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 389.758542235367
+        },
+        "classified_ha": 389.758542235367,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 389.758542235367,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-05": {
@@ -363,13 +389,16 @@
       },
       "ecological_zone": {
         "area_ha": 488.6800544249417,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 315.342379178781,
+          "Tropical moist deciduous forest": 173.33767524616303
+        },
+        "classified_ha": 488.68005442494405,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 488.6800544249417,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-06": {
@@ -400,13 +429,16 @@
       },
       "ecological_zone": {
         "area_ha": 83.83356462353485,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 27.18190194712266,
+          "Tropical moist deciduous forest": 56.65166267641218
+        },
+        "classified_ha": 83.83356462353484,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 83.83356462353485,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 1.4210854715202004e-14,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
       }
     },
     "SV-07": {
@@ -430,13 +462,15 @@
       },
       "ecological_zone": {
         "area_ha": 1.0007528665575527,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 1.0007528665575527
+        },
+        "classified_ha": 1.0007528665575527,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 1.0007528665575527,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-08": {
@@ -468,13 +502,16 @@
       },
       "ecological_zone": {
         "area_ha": 228.33010829498548,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 98.81772066001629,
+          "Tropical moist deciduous forest": 129.5123876349693
+        },
+        "classified_ha": 228.33010829498556,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 228.33010829498548,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-09": {
@@ -498,13 +535,15 @@
       },
       "ecological_zone": {
         "area_ha": 32.27396932846619,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 32.27396932846619
+        },
+        "classified_ha": 32.27396932846619,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 32.27396932846619,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-10": {
@@ -532,13 +571,15 @@
       },
       "ecological_zone": {
         "area_ha": 70.84484789724769,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 70.84484789724769
+        },
+        "classified_ha": 70.84484789724769,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 70.84484789724769,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-11": {
@@ -563,13 +604,15 @@
       },
       "ecological_zone": {
         "area_ha": 60.59162483172724,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 60.591624831727216
+        },
+        "classified_ha": 60.591624831727216,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 60.59162483172724,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 2.1316282072803006e-14,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
       }
     },
     "SV-12": {
@@ -596,13 +639,15 @@
       },
       "ecological_zone": {
         "area_ha": 16.771770359558595,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 16.771770359558595
+        },
+        "classified_ha": 16.771770359558595,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 16.771770359558595,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-13": {
@@ -626,13 +671,15 @@
       },
       "ecological_zone": {
         "area_ha": 15.07590959691652,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 15.075909596916516
+        },
+        "classified_ha": 15.075909596916516,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 15.07590959691652,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 5.329070518200751e-15,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
       }
     },
     "SV-14": {
@@ -659,13 +706,15 @@
       },
       "ecological_zone": {
         "area_ha": 81.03765627916775,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 81.03765627916776
+        },
+        "classified_ha": 81.03765627916776,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 81.03765627916775,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-15": {
@@ -697,13 +746,15 @@
       },
       "ecological_zone": {
         "area_ha": 455.3828183931849,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 455.382818393185
+        },
+        "classified_ha": 455.382818393185,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 455.3828183931849,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-16": {
@@ -730,13 +781,15 @@
       },
       "ecological_zone": {
         "area_ha": 35.99656456089349,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 35.996564560893496
+        },
+        "classified_ha": 35.996564560893496,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 35.99656456089349,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-17": {
@@ -766,13 +819,15 @@
       },
       "ecological_zone": {
         "area_ha": 24.836358159888217,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 24.836358159888217
+        },
+        "classified_ha": 24.836358159888217,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 24.836358159888217,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-18": {
@@ -804,13 +859,16 @@
       },
       "ecological_zone": {
         "area_ha": 83.97203003970674,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 27.542125554406706,
+          "Tropical moist deciduous forest": 56.429904485304455
+        },
+        "classified_ha": 83.97203003971116,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 83.97203003970674,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-19": {
@@ -836,13 +894,15 @@
       },
       "ecological_zone": {
         "area_ha": 31.994217920192163,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 31.994217920192163
+        },
+        "classified_ha": 31.994217920192163,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 31.994217920192163,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-20": {
@@ -869,13 +929,15 @@
       },
       "ecological_zone": {
         "area_ha": 5.0274787077107295,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 5.027478707710731
+        },
+        "classified_ha": 5.027478707710731,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 5.0274787077107295,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-21": {
@@ -900,13 +962,15 @@
       },
       "ecological_zone": {
         "area_ha": 25.02278860002338,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 25.022788600023382
+        },
+        "classified_ha": 25.022788600023382,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 25.02278860002338,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-22": {
@@ -929,13 +993,15 @@
       },
       "ecological_zone": {
         "area_ha": 1.0041671577151,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 1.0041671577151
+        },
+        "classified_ha": 1.0041671577151,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 1.0041671577151,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-23": {
@@ -962,13 +1028,16 @@
       },
       "ecological_zone": {
         "area_ha": 17.994633661054166,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 11.828413279279232,
+          "Tropical moist deciduous forest": 6.166220381774933
+        },
+        "classified_ha": 17.994633661054166,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 17.994633661054166,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "SV-24": {
@@ -991,13 +1060,15 @@
       },
       "ecological_zone": {
         "area_ha": 8.032019843040127,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 8.032019843040125
+        },
+        "classified_ha": 8.032019843040125,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 8.032019843040127,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 1.7763568394002505e-15,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
       }
     },
     "SV-25": {
@@ -1020,13 +1091,15 @@
       },
       "ecological_zone": {
         "area_ha": 0.517621416874293,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical dry forest": 0.517621416874293
+        },
+        "classified_ha": 0.517621416874293,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 0.517621416874293,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "PA-BIOMUSEO-01": {
@@ -1049,13 +1122,15 @@
       },
       "ecological_zone": {
         "area_ha": 10.883503530019862,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 10.883503530019858
+        },
+        "classified_ha": 10.883503530019858,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 10.883503530019862,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 3.552713678800501e-15,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
       }
     },
     "PA-ANCON-01": {
@@ -1080,13 +1155,15 @@
       },
       "ecological_zone": {
         "area_ha": 60.63806059429621,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 60.63806059429622
+        },
+        "classified_ha": 60.63806059429622,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 60.63806059429621,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     },
     "PA-PNM-01": {
@@ -1113,13 +1190,15 @@
       },
       "ecological_zone": {
         "area_ha": 207.97786396478153,
-        "class_area_ha": {},
-        "classified_ha": 0,
+        "class_area_ha": {
+          "Tropical moist deciduous forest": 207.97786396478162
+        },
+        "classified_ha": 207.97786396478162,
         "ambiguous_ha": 0.0,
         "unlabelled_ha": 0.0,
-        "uncovered_ha": 207.97786396478153,
-        "coverage_pct": 0.0,
-        "status": "unavailable"
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
       }
     }
   }
