@@ -1,0 +1,61 @@
+name: Consolidate recovered Panama Sentinel SQL
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/sentinel-sql-consolidation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for id in 16796524753 17922676798; do
+            mkdir "$id"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$id.zip"
+            unzip -q "$id.zip" -d "$id"
+          done
+          cp 16796524753/panama-s2_l2.sqlite PA-s2_l2.sqlite
+          python - <<'PY'
+          import sqlite3, json
+          from pathlib import Path
+          tables=("territory","acquisition","grid","variable","observation","progress")
+          with sqlite3.connect("PA-s2_l2.sqlite") as db:
+              db.execute("ATTACH DATABASE ? AS incoming",(Path("17922676798/PA-s2_l2.sqlite").resolve().as_uri()+"?mode=ro",))
+              assert db.execute("pragma incoming.integrity_check").fetchall()==[("ok",)]
+              assert db.execute("pragma main.integrity_check").fetchall()==[("ok",)]
+              report={}
+              for t in tables:
+                  info=db.execute(f"pragma main.table_info({t})").fetchall()
+                  assert info==db.execute(f"pragma incoming.table_info({t})").fetchall()
+                  keys=[r[1] for r in info if r[5]]
+                  assert keys
+                  join=" AND ".join(f"a.{k} IS b.{k}" for k in keys)
+                  diff=" OR ".join(f"a.{r[1]} IS NOT b.{r[1]}" for r in info if r[1] not in keys)
+                  if diff:
+                      assert not db.execute(f"SELECT 1 FROM main.{t} a JOIN incoming.{t} b ON {join} WHERE {diff} LIMIT 1").fetchone(), f"Conflicting record in {t}"
+                  before=db.execute(f"SELECT count(*) FROM main.{t}").fetchone()[0]
+                  incoming=db.execute(f"SELECT count(*) FROM incoming.{t}").fetchone()[0]
+                  overlap=db.execute(f"SELECT count(*) FROM main.{t} a JOIN incoming.{t} b ON {join}").fetchone()[0]
+                  db.execute(f"INSERT INTO main.{t} SELECT b.* FROM incoming.{t} b WHERE NOT EXISTS (SELECT 1 FROM main.{t} a WHERE {join})")
+                  after=db.execute(f"SELECT count(*) FROM main.{t}").fetchone()[0]
+                  assert after==before+incoming-overlap
+                  report[t]={"before":before,"incoming":incoming,"duplicates":overlap,"after":after}
+              assert db.execute("pragma main.integrity_check").fetchall()==[("ok",)]
+              assert db.execute("select count(*) from acquisition").fetchone()[0]==4
+              assert db.execute("select count(*) from observation").fetchone()[0]==1268767
+              assert db.execute("select count(*) from territory").fetchone()[0]==3
+          Path("consolidation.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PA-sentinel-consolidated-candidate
+          path: |
+            PA-s2_l2.sqlite
+            consolidation.json
