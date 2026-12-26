@@ -1,0 +1,39 @@
+name: Audit EarthEngine historical cutoff
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/audit-historical-cutoff.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import pathlib,sqlite3,gzip,shutil,tempfile,json
+          for p in pathlib.Path('data').rglob('*.sqlite*'):
+              if '.part-' in p.name: continue
+              with tempfile.TemporaryDirectory() as d:
+                  q=pathlib.Path(d)/'archive.sqlite'
+                  if p.suffix=='.gz':
+                      with gzip.open(p,'rb') as a,q.open('wb') as b: shutil.copyfileobj(a,b)
+                  elif p.suffix=='.sqlite': q=p
+                  else: continue
+                  with sqlite3.connect(q.resolve().as_uri()+'?mode=ro',uri=True) as db:
+                      for (t,) in db.execute("select name from sqlite_master where type='table'"):
+                          qt='"'+t.replace('"','""')+'"'
+                          for col in db.execute('pragma table_info('+qt+')'):
+                              n=col[1]
+                              if n.lower() not in ('stamp','observed_at','observed_start','date','acquisition_date','time_start','datetime','start_time','acquired_at'): continue
+                              qc='"'+n.replace('"','""')+'"'
+                              row=db.execute(f"select min({qc}),max({qc}),sum(case when typeof({qc})='text' and substr({qc},1,4) between '1900' and '2019' then 1 else 0 end) from {qt}").fetchone()
+                              print(json.dumps({'archive':str(p),'table':t,'column':n,'range':row[:2],'pre2020':row[2]},default=str),flush=True)
+          PY
+          git grep -nE '2015-06-01|2015-01-01|2016-01-01|2017-01-01|2018-01-01|2019-01-01' -- '*.py' '*.yml' '*.yaml' '*.sql' > cutoff-references.txt || test "$?" = 1
+          cat cutoff-references.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cutoff-references
+          path: cutoff-references.txt
