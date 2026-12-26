@@ -1,19 +1,23 @@
 name: Panama CFD integrated three territories
 # One job per territory with the three vertical meshes. The finest mesh of PA-PNM-01 and PA-ANCON-01 needs
 # more memory and time than one runner gives: cfd-recover-missing.yml calculates each mesh in its own job.
+# PA-BIOMUSEO-01 is small, so it is refined two steps further. The 5 % criterion is the same for all.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/panama-cfd-integrated.yml', pilots/panama_cfd_integrated.py]
 permissions:
   contents: read
   actions: read
 jobs:
   integrate:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       matrix:
-        territory: [PA-PNM-01, PA-ANCON-01, PA-BIOMUSEO-01]
+        territory: ${{ fromJSON(github.event_name == 'push' && '["PA-BIOMUSEO-01"]' || '["PA-PNM-01", "PA-ANCON-01", "PA-BIOMUSEO-01"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,16 +44,18 @@ jobs:
             gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
           done
       - name: Execute territorial CFD and render integrated scene
+        timeout-minutes: 330
         env:
           PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
           CFD_REVISION: 58f00f871d88808af1db02d3b87af96586b51d53
           TERRITORY: ${{ matrix.territory }}
+          LEVELS: ${{ matrix.territory == 'PA-BIOMUSEO-01' && '15 7.5 3.75 1.875 0.9375' || '15 7.5 3.75' }}
           CFD_PRESSURE_SOLVER: amg
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
         run: |
-          python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py
-          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated
+          python -m pytest -q shared-cfd/engine/cfd/test_cfd_completion.py tests/test_cfd_refinement.py
+          python -u pilots/panama_cfd_integrated.py --root baseline --territory "$TERRITORY" --out integrated --levels $LEVELS
           test -s "integrated/$TERRITORY-CFD.html"
       - name: Verify updated viewer in Chromium
         env:
