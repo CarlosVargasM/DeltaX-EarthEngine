@@ -90,37 +90,50 @@ class SceneSearch(BaseModel):
 def scene_search(req:SceneSearch):
     from datetime import datetime,timezone
     from shapely.geometry import box,Polygon
-    if req.collections!=["sentinel-2-l2a"]:raise HTTPException(400,"Unsupported collection")
+    requested={c.casefold() for c in req.collections}
+    if not requested:raise HTTPException(400,"Specify collections or *")
     try:
         start,end=[datetime.fromisoformat(x.replace("Z","+00:00")).timestamp()*1000 for x in req.datetime.split("/")]
         area=shape(req.intersects) if req.intersects else box(*req.bbox)
         if start>end or not area.is_valid or area.is_empty:raise ValueError()
     except Exception:raise HTTPException(400,"Invalid geographic or temporal scope")
-    configured=os.environ.get("DELTAX_EE_S2_SQL")
-    if not configured or not Path(configured).is_file():raise HTTPException(503,"EarthEngine Sentinel-2 archive is not mounted")
-    db=sqlite3.connect(Path(configured).resolve().as_uri()+"?mode=ro",uri=True)
     out=[]
-    try:
-        territories={k:shape(json.loads(g)) for k,g in db.execute("SELECT id,geometry FROM territory")}
-        selected={k for k,g in territories.items() if g.intersects(area)}
-        for asset,stamp,meta in db.execute("SELECT asset,stamp,metadata FROM acquisition WHERE source='s2_l2' AND stamp BETWEEN ? AND ?",(start,end)):
-            if not stamp or not start<=float(stamp)<=end:continue
-            p=json.loads(meta or "{}");fp=p.get("system:footprint")
-            if not fp:continue
-            if fp.get("type")=="LinearRing":fp={"type":"Polygon","coordinates":[fp["coordinates"]]}
-            if not area.intersects(shape(fp)):continue
-            covered=[]
-            for tid,n in db.execute("""SELECT territory,count(*) FROM observation
-            WHERE source='s2_l2' AND asset=? AND valid=1 GROUP BY territory""",(asset,)):
-                if tid in selected and n:covered.append({"territory":tid,"valid_values":n})
-            if not covered:continue
-            props={"datetime":datetime.fromtimestamp(float(stamp)/1000,timezone.utc).isoformat(),
-                   "platform":p.get("SPACECRAFT_NAME"),"eo:cloud_cover":p.get("CLOUDY_PIXEL_PERCENTAGE"),
-                   "archive_source":"DeltaX-EarthEngine","stored_territories":covered,"archive_asset":asset}
-            out.append({"type":"Feature","id":asset,"collection":"sentinel-2-l2a","geometry":fp,"properties":props,"assets":{},"links":[]})
-    except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
-    finally:db.close()
-    return {"type":"FeatureCollection","features":sorted(out,key=lambda x:x["properties"]["datetime"]),"numberMatched":len(out),"links":[],"source":"DeltaX-EarthEngine","scope":"stored acquisitions only; counts refer to archived territories, not to every pixel in the request"}
+    for path in archive_paths():
+        try:
+            with __import__("contextlib").closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
+                territories={k:shape(json.loads(g)) for k,g in db.execute("SELECT id,geometry FROM territory")}
+                selected={k for k,g in territories.items() if g.intersects(area)}
+                for source,asset,stamp,collection,meta in db.execute("SELECT source,asset,stamp,collection,metadata FROM acquisition WHERE stamp BETWEEN ? AND ?",(start,end)):
+                    names={source.casefold(),str(collection or "").casefold()}
+                    if source=="s2_l2":names.add("sentinel-2-l2a")
+                    if "*" not in requested and not names.intersection(requested):continue
+                    p=json.loads(meta or "{}");fp=p.get("system:footprint")
+                    if fp and fp.get("type")=="LinearRing":fp={"type":"Polygon","coordinates":[fp["coordinates"]]}
+                    if fp and not area.intersects(shape(fp)):continue
+                    covered=[{"territory":tid,"valid_values":n} for tid,n in db.execute("SELECT territory,count(*) FROM observation WHERE source=? AND asset=? AND valid=1 GROUP BY territory",(source,asset)) if tid in selected and n]
+                    if not covered:continue
+                    props={"datetime":datetime.fromtimestamp(float(stamp)/1000,timezone.utc).isoformat(),"archive_source":"DeltaX-EarthEngine","stored_territories":covered,"archive_asset":asset,"native_collection":collection,"native_source":source}
+                    out.append({"type":"Feature","id":asset,"collection":"sentinel-2-l2a" if source=="s2_l2" else collection or source,"geometry":fp,"properties":props,"assets":{},"links":[]})
+        except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
+    return {"type":"FeatureCollection","features":sorted(out,key=lambda x:x["properties"]["datetime"]),"numberMatched":len(out),"links":[],"source":"DeltaX-EarthEngine","scope":"stored acquisitions only"}
+
+def archive_paths():
+    paths=[]
+    for key in ("DELTAX_EE_S2_SQL","DELTAX_EE_DEM_SQL"):
+        if os.environ.get(key):paths.append(Path(os.environ[key]))
+    if os.environ.get("DELTAX_EE_SQL_DIR"):paths.extend(Path(os.environ["DELTAX_EE_SQL_DIR"]).glob("*.sqlite"))
+    paths.extend((Path(__file__).resolve().parent/"data").glob("*.sqlite"))
+    paths=sorted({p.resolve() for p in paths if p.is_file()})
+    if not paths:raise HTTPException(503,"EarthEngine numeric SQL archives not mounted")
+    return paths
+
+@app.get("/api/satellite/collections")
+def collections():
+    result=set()
+    for path in archive_paths():
+        with __import__("contextlib").closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
+            result.update((source,collection or source) for source,collection in db.execute("SELECT DISTINCT source,collection FROM acquisition"))
+    return {"collections":[{"source":s,"collection":c} for s,c in sorted(result)]}
 
 class PowerSolarRequest(BaseModel):
     temporal:str
