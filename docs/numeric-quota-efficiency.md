@@ -1,0 +1,49 @@
+# Numerical archive quota efficiency — phase 1
+
+Scope: the shared numerical extraction engine used by the territorial date adapter.
+The 24 December 2026 GitHub Actions run 51590390643 had 22 quota-failed
+jobs of the 30 first-page jobs reviewed. Sentinel-2 Level 2A in Panama logged
+260,651 newly completed numeric values from one scene (47 territory-band
+combinations), then hit the custom daily EECU quota. This is an observation
+count, not a measured EECU count.
+
+## Changes
+
+- Group only pending bands with the exact same CRS and native affine transform.
+- Reuse a band's original Earth Engine projection lookup across territories.
+- Use one independent value and mask for every band; never change resolution,
+  resample, aggregate, drop a band, or replace the native grid key.
+- Eliminate rectangular tiles only when no native cell intersects the official
+  geometry. Keep the original cell-boundary intersection predicate.
+- Preserve existing successful SQL keys and commit each completed group
+  atomically. On a quota rejection rollback the pending group and stop without
+  retrying. On a non-quota Earth Engine group rejection, retry as individual
+  bands to preserve acquisition completeness.
+- Attribute catalog, projection, metadata and acquisition operations with Earth
+  Engine workload tags prefixed with deltax-ee; print successful computePixels
+  request counts and skipped empty tiles for each completed group.
+
+## Verification
+
+Offline regression uses deterministic mocked Earth Engine responses, real
+SQLite, NumPy, Affine, Shapely and pyproj. It checks independent native cell
+values, masks, SQL grid keys and dtypes, two resolutions, restart without
+re-requesting completed bands, failure rollback with no quota retry,
+fallback to an individual band, and projection reuse across territories.
+The four-band synthetic example compares 11 legacy pixel calls with four
+grouped calls (63.6% fewer requests) while retaining all selected values.
+This is **not** a measured EECU reduction. Online acceptance must compare
+identical small scopes with Cloud Monitoring (Used EECUs grouped by workload
+tag) when an authorized quota is available.
+
+## Remaining work
+
+- Connect the daily workflow to the verified central SQL inventory before
+  acquisition; fail explicitly when an expected existing archive cannot be
+  restored. Do not silently replace the database with a new one.
+- Evaluate reliable per-scene footprints and source availability to avoid
+  non-overlapping or redundant catalog queries, without losing expected masks
+  or valid data.
+- Attribute usage across the other repositories sharing the Google Cloud
+  project, using Cloud Monitoring. No quota limits, cloud billing settings,
+  stored SQL, geometries, or upstream source catalogs are changed here.
