@@ -1,10 +1,11 @@
 name: Descarga satelital incremental de los territorios del maestro
 # Cada ejecución continúa donde terminó la anterior. La cuota diaria gratuita de Earth Engine puede
 # detenerla antes del final: lo ya descargado se conserva y basta con volver a ejecutarla otro día.
+# The project has a daily Earth Engine quota that is renewed at midnight, Pacific time. The three uses
+# are separated so that the check runs first and the resumable acquisitions take what is left.
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/territorial-download-20261201-18.yml', 'pilots/territorial_date_download.py', 'pilots/panama_numeric.py']
+  schedule:
+    - cron: '0 11 * * 0'
   workflow_dispatch:
     inputs:
       start:

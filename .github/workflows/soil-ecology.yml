@@ -1,8 +1,9 @@
 name: Soil and ecology native acquisition
+# The project has a daily Earth Engine quota that is renewed at midnight, Pacific time. The three uses
+# are separated so that the check runs first and the resumable acquisitions take what is left.
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/soil-ecology.yml', 'pilots/soil_ecology_download.py', 'engine/soil_ecology.py']
+  schedule:
+    - cron: '30 9 27 * *'
   workflow_dispatch:
     inputs:
       territory:

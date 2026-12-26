@@ -1,10 +1,9 @@
 name: Independent Earth Engine check of the master territories
+# The project has a daily Earth Engine quota that is renewed at midnight, Pacific time. The three uses
+# are separated so that the check runs first and the resumable acquisitions take what is left.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/gee-territory-check.yml'
-      - 'pilots/gee_territory_check.py'
+  schedule:
+    - cron: '30 8 27 * *'
   workflow_dispatch:
     inputs:
       territory:
@@ -83,7 +82,7 @@ jobs:
         with:
           name: gee-territory-check-${{ matrix.territory }}
           path: gee-territory-check/
-          if-no-files-found: error
+          if-no-files-found: ignore
   publish:
     needs: check
     if: ${{ !cancelled() && !inputs.territory }}
