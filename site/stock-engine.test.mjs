@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {readFile,readdir} from 'node:fs/promises';
-import {canonical,csv,masterState,parse,references,summary} from './stock-engine.mjs';
+import {annual,canonical,csv,masterState,parse,references,summary} from './stock-engine.mjs';
 const folder=new URL('./territorial-stock/',import.meta.url),read=async n=>JSON.parse(await readFile(new URL(n,folder),'utf8'));
 const digest=async t=>createHash('sha256').update(t).digest('hex');
 const month=(m,x={})=>({month:m,partial:false,status:'calculated',biomass_t:10,co2_t:17,area_valid_ha:1,coverage_pct:90,delta_co2_t_ha:null,...x});
@@ -36,6 +36,16 @@ test('independent estimates need the same geometry',()=>{
   const y=series([month('2024-01'),month('2024-02'),month('2025-01')]);y.months[1].biomass_t_ha=y.months[0].biomass_t_ha+2;assert.equal(references(y,esa('a')).esa.model,y.months[0].biomass_t_ha+1);assert.deepEqual(references(d),{esa:null,lidar:null,gedi:null});
   const gedi=(sha,status='measured')=>({territories:{'T-1':{geometry_sha256:sha,status,biomass_t_ha:80,median_t_ha:60,sd_t_ha:30,footprints_count:12,passes:3,first_date:'2019-05-01',last_date:'2023-02-01'}}});
   assert.equal(references(d,null,null,gedi('a')).gedi.footprints,12);assert.equal(references(d,null,null,gedi('a')).gedi.median,60);assert.equal(references(d,null,null,gedi('b')).gedi,null);assert.equal(references(d,null,null,gedi('a','no_footprints')).gedi,null);
+});
+test('the annual mean uses only the months calculated in both years',async()=>{
+  const m=(month,co2_t_ha,x={})=>({month,partial:false,status:'calculated',biomass_t:1,co2_t:1,area_valid_ha:1,coverage_pct:90,biomass_t_ha:co2_t_ha/2,co2_t_ha,...x}),two=['01','02','03','04','05','06'];
+  const d=series([...two.map(n=>m('2025-'+n,10)),m('2025-07',90),...two.map(n=>m('2026-'+n,20)),m('2026-07',null,{status:'no_data',biomass_t:null,co2_t:null}),m('2026-08',99,{partial:true})]);
+  assert.deepEqual(annual(d),{first_month:'2025-07',last_month:'2026-06',months:6,biomass_t_ha:10,co2_t_ha:20,previous_co2_t_ha:10});
+  assert.equal(annual(series([m('2026-01',5)])),null);
+  for(const entry of await read('index.json')){const a=annual(parse(await read(entry.file)));
+    if(!a){assert.equal(entry.annual,null);continue}
+    for(const k of ['first_month','last_month','months'])assert.equal(entry.annual[k],a[k]);
+    for(const k of ['biomass_t_ha','co2_t_ha','previous_co2_t_ha'])assert.ok(Math.abs(entry.annual[k]-a[k])<1e-3)}
 });
 test('CSV export',()=>assert.equal(csv(series([month('2026-01')])).split('\n').length,3));
 test('years are compared through the same complete month',()=>{

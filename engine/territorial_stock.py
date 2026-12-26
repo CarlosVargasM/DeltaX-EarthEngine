@@ -391,6 +391,40 @@ def extend(published, calculated):
     return {**calculated, "months": kept + calculated["months"][1:]}
 
 
+def annual(months):
+    """Mean of the last twelve complete months and of the same months one year before.
+
+    The estimate follows the seasonal greenness, so one month alone does not describe the year. Only the
+    months calculated in both years count, so a cloudy month does not look like a change."""
+    ready = {m["month"]: m for m in months if m["status"] == "calculated" and not m["partial"]}
+    if not ready:
+        return None
+    window = [max(ready)]
+    while len(window) < 12:
+        window.append(previous_month(window[-1]))
+    before = {m: f"{int(m[:4]) - 1}{m[4:]}" for m in window}
+    shared = [m for m in window if m in ready and before[m] in ready]
+    if len(shared) < 6:
+        return None
+    mean = lambda names, field: round(sum(ready[m][field] for m in names) / len(names), 4)
+    return {"first_month": window[-1], "last_month": window[0], "months": len(shared),
+            "biomass_t_ha": mean(shared, "biomass_t_ha"), "co2_t_ha": mean(shared, "co2_t_ha"),
+            "previous_co2_t_ha": mean([before[m] for m in shared], "co2_t_ha")}
+
+
+def write_index(out):
+    index = []
+    for path in sorted(out.glob("*-*.json")):
+        d = json.loads(path.read_text(encoding="utf-8"))
+        ready = [m for m in d["months"] if m["status"] == "calculated"]
+        latest = next((m for m in reversed(ready) if not m["partial"]), ready[-1] if ready else None)
+        index.append({**{k: d["territory"][k] for k in ("id", "name", "country", "master_area_ha", "geometry_sha256")},
+                      "file": path.name, "first_month": d["months"][0]["month"], "last_month": d["months"][-1]["month"],
+                      "months_calculated": len(ready), "generated_at": d["generated_at"], "annual": annual(d["months"]),
+                      "latest": latest and {k: latest[k] for k in ("month", "partial", "ndvi_mean", "coverage_pct", "area_valid_ha", "biomass_t", "biomass_t_ha", "co2_t", "co2_t_ha")}})
+    (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--territory", nargs="+", default=["all"], help="Identifiers of the master, or all")
@@ -408,18 +442,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for ident, result in results.items():
         temporary = out / (ident + ".tmp")
-        temporary.write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(result, ensure_ascii=False, indent=1, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
         os.replace(temporary, out / (ident + ".json"))
-    index = []
-    for path in sorted(out.glob("*-*.json")):
-        d = json.loads(path.read_text(encoding="utf-8"))
-        ready = [m for m in d["months"] if m["status"] == "calculated"]
-        latest = next((m for m in reversed(ready) if not m["partial"]), ready[-1] if ready else None)
-        index.append({**{k: d["territory"][k] for k in ("id", "name", "country", "master_area_ha", "geometry_sha256")},
-                      "file": path.name, "first_month": d["months"][0]["month"], "last_month": d["months"][-1]["month"],
-                      "months_calculated": len(ready), "generated_at": d["generated_at"],
-                      "latest": latest and {k: latest[k] for k in ("month", "partial", "ndvi_mean", "coverage_pct", "area_valid_ha", "biomass_t", "biomass_t_ha", "co2_t", "co2_t_ha")}})
-    (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_index(out)
     if any(m["status"] == "processing_error" for r in results.values() for m in r["months"]):
         raise SystemExit("Some months could not be processed; see the output")
 

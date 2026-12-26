@@ -10,6 +10,14 @@
   "last_month": "2026-12",
   "months_calculated": 38,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 6,
+   "biomass_t_ha": 49.7565,
+   "co2_t_ha": 85.7471,
+   "previous_co2_t_ha": 82.0752
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -33,6 +41,14 @@
   "last_month": "2026-12",
   "months_calculated": 41,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 9,
+   "biomass_t_ha": 36.0984,
+   "co2_t_ha": 62.2095,
+   "previous_co2_t_ha": 61.6506
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -56,6 +72,14 @@
   "last_month": "2026-12",
   "months_calculated": 29,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 7,
+   "biomass_t_ha": 47.7771,
+   "co2_t_ha": 82.3359,
+   "previous_co2_t_ha": 79.4546
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -79,6 +103,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 29.4957,
+   "co2_t_ha": 50.8309,
+   "previous_co2_t_ha": 54.533
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -102,6 +134,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 26.5198,
+   "co2_t_ha": 45.7026,
+   "previous_co2_t_ha": 48.849
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -125,6 +165,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 30.0183,
+   "co2_t_ha": 51.7315,
+   "previous_co2_t_ha": 56.2625
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -148,6 +196,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 26.1034,
+   "co2_t_ha": 44.9848,
+   "previous_co2_t_ha": 47.9659
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -171,6 +227,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 22.4748,
+   "co2_t_ha": 38.7316,
+   "previous_co2_t_ha": 51.4924
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -194,6 +258,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 25.2659,
+   "co2_t_ha": 43.5416,
+   "previous_co2_t_ha": 48.2982
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -217,6 +289,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 29.8108,
+   "co2_t_ha": 51.374,
+   "previous_co2_t_ha": 53.3386
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -240,6 +320,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 26.9732,
+   "co2_t_ha": 46.4838,
+   "previous_co2_t_ha": 54.8064
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -263,6 +351,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 38.706,
+   "co2_t_ha": 66.7032,
+   "previous_co2_t_ha": 67.8874
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -286,6 +382,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 31.1181,
+   "co2_t_ha": 53.6268,
+   "previous_co2_t_ha": 61.0424
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -309,6 +413,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 31.3237,
+   "co2_t_ha": 53.9811,
+   "previous_co2_t_ha": 65.4732
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -332,6 +444,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 28.7759,
+   "co2_t_ha": 49.5904,
+   "previous_co2_t_ha": 60.5994
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -355,6 +475,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 34.3299,
+   "co2_t_ha": 59.1619,
+   "previous_co2_t_ha": 67.0688
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -378,6 +506,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 31.7956,
+   "co2_t_ha": 54.7945,
+   "previous_co2_t_ha": 63.7484
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -401,6 +537,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 26.7123,
+   "co2_t_ha": 46.0341,
+   "previous_co2_t_ha": 52.7709
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -424,6 +568,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 38.7682,
+   "co2_t_ha": 66.8105,
+   "previous_co2_t_ha": 69.1709
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -447,6 +599,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 27.432,
+   "co2_t_ha": 47.2746,
+   "previous_co2_t_ha": 48.3853
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -470,6 +630,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 23.3329,
+   "co2_t_ha": 40.2103,
+   "previous_co2_t_ha": 50.8426
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -493,6 +661,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 31.1197,
+   "co2_t_ha": 53.6297,
+   "previous_co2_t_ha": 63.7744
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -516,6 +692,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 30.5228,
+   "co2_t_ha": 52.601,
+   "previous_co2_t_ha": 58.8023
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -539,6 +723,14 @@
   "last_month": "2026-12",
   "months_calculated": 46,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 30.1471,
+   "co2_t_ha": 51.9535,
+   "previous_co2_t_ha": 58.7269
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -562,6 +754,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 16.8031,
+   "co2_t_ha": 28.9574,
+   "previous_co2_t_ha": 44.3912
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -585,6 +785,14 @@
   "last_month": "2026-12",
   "months_calculated": 48,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 22.2482,
+   "co2_t_ha": 38.3411,
+   "previous_co2_t_ha": 49.472
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -608,6 +816,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 29.4943,
+   "co2_t_ha": 50.8286,
+   "previous_co2_t_ha": 52.5296
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
@@ -631,6 +847,14 @@
   "last_month": "2026-12",
   "months_calculated": 47,
   "generated_at": "2026-12-26T17:11:56+00:00",
+  "annual": {
+   "first_month": "2025-12",
+   "last_month": "2026-11",
+   "months": 12,
+   "biomass_t_ha": 17.6577,
+   "co2_t_ha": 30.43,
+   "previous_co2_t_ha": 41.5078
+  },
   "latest": {
    "month": "2026-11",
    "partial": false,
