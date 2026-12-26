@@ -31,3 +31,8 @@ test('a change in the master marks the series as outdated',async()=>{
   assert.equal(await masterState({...d,territory:{id:'T-1',geometry_sha256:await digest(canonical(geometry))}},rows,{additional_sites:{'T-1':{geometry}}},digest),'current');
 });
 test('CSV export',()=>assert.equal(csv(series([month('2026-01')])).split('\n').length,3));
+test('years are compared through the same complete month',()=>{
+  const m=(month,co2_t_ha,partial=false)=>({month,partial,status:'calculated',biomass_t:1,co2_t:1,area_valid_ha:1,coverage_pct:90,co2_t_ha});
+  assert.deepEqual(summary(series([m('2025-11',50),m('2026-04',9),m('2026-11',60),m('2026-12',30,true)])).sameMonth.map(x=>x.co2_t_ha),[50,60]);
+  assert.equal(summary(series([m('2026-10',50),m('2026-11',60)])).sameMonth,null);
+});
