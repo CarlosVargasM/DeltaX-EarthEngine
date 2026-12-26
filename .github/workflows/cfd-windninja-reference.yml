@@ -12,7 +12,6 @@ on:
   push:
     paths:
       - 'cfd/windninja_reference.py'
-      - 'cfd/windninja_momentum.py'
       - 'cfd/run_geographic_pilot.py'
       - '.github/workflows/cfd-windninja-reference.yml'
 permissions:
@@ -21,10 +20,6 @@ jobs:
   reference:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        solver: [reference, momentum]
     steps:
       - uses: actions/checkout@v4
       - uses: conda-incubator/setup-miniconda@v3
@@ -49,16 +44,16 @@ jobs:
         shell: bash -el {0}
         run: |
           set -o pipefail
-          python cfd/windninja_${{ matrix.solver }}.py 2>&1 | tee run.log
+          python cfd/windninja_reference.py 2>&1 | tee run.log
       - name: Show the result or the cause of a failure
         if: always()
         run: |
-          if [ "${{ job.status }}" = success ]; then jq -c '.comparison // .mesh_sensitivity' windninja-*output/report.json | cut -c1-600 | sed 's/^/::notice::/'
+          if [ "${{ job.status }}" = success ]; then jq -c '.mesh_sensitivity' windninja-output/report.json | cut -c1-600 | sed 's/^/::notice::/'
           else tail -n 5 run.log | cut -c1-900 | sed 's/^/::error::/'; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windninja-${{ matrix.solver }}
-          path: windninja-*output/
+          name: windninja-reference
+          path: windninja-output/
           if-no-files-found: warn
           retention-days: 14
