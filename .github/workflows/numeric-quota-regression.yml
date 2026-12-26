@@ -1,0 +1,27 @@
+name: Numerical archive quota efficiency regression
+on:
+  pull_request:
+    paths:
+      - pilots/panama_numeric.py
+      - tests/test_numeric_quota_efficiency.py
+      - .github/workflows/numeric-quota-regression.yml
+  push:
+    branches: [main]
+    paths:
+      - pilots/panama_numeric.py
+      - tests/test_numeric_quota_efficiency.py
+      - .github/workflows/numeric-quota-regression.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine pytest
+      - name: Compare native samples and SQL keys without calling Earth Engine
+        run: python -m pytest -q tests/test_numeric_quota_efficiency.py
