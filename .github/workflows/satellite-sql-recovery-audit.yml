@@ -1,0 +1,47 @@
+name: Audit existing satellite SQL backups
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/satellite-sql-recovery-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recover exact existing artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p recovered
+          for id in 17923155067 17923026772 17922752171 17922676798 17922419425 17922047905 16798504938 16797143859 16797139287 16796819565 16796524753; do
+            mkdir -p "recovered/$id"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$id.zip"
+            unzip -q "$id.zip" -d "recovered/$id"
+          done
+      - name: Inspect SQL integrity and acquisition coverage
+        run: |
+          python - <<'PY'
+          import sqlite3, pathlib, hashlib, json
+          report=[]
+          for p in sorted(pathlib.Path("recovered").rglob("*.sqlite")):
+              with sqlite3.connect(p.resolve().as_uri()+"?mode=ro",uri=True) as db:
+                  assert db.execute("pragma integrity_check").fetchall()==[("ok",)], str(p)
+                  tables=[r[0] for r in db.execute("select name from sqlite_master where type='table'")]
+                  item={"path":str(p),"bytes":p.stat().st_size,"sha256":hashlib.file_digest(p.open("rb"),"sha256").hexdigest(),"tables":tables}
+                  for t in ("territory","acquisition","observation","progress"):
+                      if t in tables: item[t]=db.execute("select count(*) from "+t).fetchone()[0]
+                  if "acquisition" in tables:
+                      item["acquisitions"]=db.execute("select source,asset,stamp from acquisition order by source,asset").fetchall()
+                  report.append(item)
+          assert len({pathlib.Path(x["path"]).parts[1] for x in report})==11, "Missing SQL in one or more artifacts"
+          pathlib.Path("sql-audit.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: satellite-sql-recovery-audit
+          path: sql-audit.json
