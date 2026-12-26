@@ -33,7 +33,9 @@ test('a change in the master marks the series as outdated',async()=>{
 test('independent estimates need the same geometry',()=>{
   const d=series([month('2026-01')]),esa=sha=>({territories:{'T-1':{geometry_sha256:sha,years:[{year:2023,status:'calculated',biomass_t_ha:1,biomass_sd_t_ha:1},{year:2024,status:'calculated',biomass_t_ha:7,biomass_sd_t_ha:5},{year:2025,status:'no_data'}]}}});
   assert.deepEqual(references(d,esa('a')).esa,{year:2024,value:7,sd:5,model:null});assert.equal(references(d,esa('b')).esa,null);
-  const y=series([month('2024-01'),month('2024-02'),month('2025-01')]);y.months[1].biomass_t_ha=y.months[0].biomass_t_ha+2;assert.equal(references(y,esa('a')).esa.model,y.months[0].biomass_t_ha+1);assert.deepEqual(references(d),{esa:null,lidar:null});
+  const y=series([month('2024-01'),month('2024-02'),month('2025-01')]);y.months[1].biomass_t_ha=y.months[0].biomass_t_ha+2;assert.equal(references(y,esa('a')).esa.model,y.months[0].biomass_t_ha+1);assert.deepEqual(references(d),{esa:null,lidar:null,gedi:null});
+  const gedi=(sha,status='measured')=>({territories:{'T-1':{geometry_sha256:sha,status,biomass_t_ha:80,median_t_ha:60,sd_t_ha:30,footprints_count:12,passes:3,first_date:'2019-05-01',last_date:'2023-02-01'}}});
+  assert.equal(references(d,null,null,gedi('a')).gedi.footprints,12);assert.equal(references(d,null,null,gedi('a')).gedi.median,60);assert.equal(references(d,null,null,gedi('b')).gedi,null);assert.equal(references(d,null,null,gedi('a','no_footprints')).gedi,null);
 });
 test('CSV export',()=>assert.equal(csv(series([month('2026-01')])).split('\n').length,3));
 test('years are compared through the same complete month',()=>{

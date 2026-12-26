@@ -51,9 +51,10 @@ export function csv(d){
 }
 
 // Independent estimates that DeltaX-MRV publishes for the same geometry; a different geometry gives nothing.
-export function references(d,esa,lidar){
-  const same=t=>t&&t.geometry_sha256===d.territory.geometry_sha256?t:null,map=same(esa?.territories?.[d.territory.id]),flight=same(lidar?.territories?.[d.territory.id]);
+export function references(d,esa,lidar,gedi){
+  const same=t=>t&&t.geometry_sha256===d.territory.geometry_sha256?t:null,map=same(esa?.territories?.[d.territory.id]),flight=same(lidar?.territories?.[d.territory.id]),laser=same(gedi?.territories?.[d.territory.id]);
   const year=map?.years.filter(y=>y.status==='calculated').at(-1),months=year?d.months.filter(m=>m.status==='calculated'&&m.month.startsWith(year.year+'-')):[];
   return {esa:year?{year:year.year,value:year.biomass_t_ha,sd:year.biomass_sd_t_ha,model:months.length?months.reduce((s,m)=>s+m.biomass_t_ha,0)/months.length:null}:null,
-    lidar:flight?{date:flight.heights.acquisition,value:flight.lidar.biomass_t_ha,error:flight.lidar.plot_rmse_t_ha,ha:flight.lidar.measured_ha}:null};
+    lidar:flight?{date:flight.heights.acquisition,value:flight.lidar.biomass_t_ha,error:flight.lidar.plot_rmse_t_ha,ha:flight.lidar.measured_ha}:null,
+    gedi:laser?.status==='measured'?{value:laser.biomass_t_ha,median:laser.median_t_ha,sd:laser.sd_t_ha,footprints:laser.footprints_count,passes:laser.passes,first:laser.first_date,last:laser.last_date}:null};
 }
