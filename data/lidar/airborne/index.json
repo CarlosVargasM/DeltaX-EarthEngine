@@ -1,0 +1,11 @@
+[
+ {
+  "id": "PA-PNM-01",
+  "name": "Parque Natural Metropolitano",
+  "country": "PA",
+  "scope": "monitoring_site_not_legal_boundary",
+  "geometry_sha256": "439cbcdfafe1bfcd10628d37cfcdbc24a106a2a766482da623e258492dad3537",
+  "file": "PA-PNM-01.json",
+  "measured_pct": 7.88
+ }
+]
