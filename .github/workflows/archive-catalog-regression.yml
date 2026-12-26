@@ -1,0 +1,45 @@
+name: EarthEngine real archive catalog regression
+on:
+  push:
+    branches: [fix/archive-query-efficiency]
+    paths: ['.github/workflows/archive-catalog-regression.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install fastapi shapely affine pyproj
+          mkdir -p recovered
+          for id in 17940071752 17922419425; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$id.zip"
+            unzip -o "$id.zip" -d recovered
+          done
+          DELTAX_EE_SQL_DIR="$PWD/recovered" python - <<'PY'
+          import archive_api as api
+          import sqlite3,json,pathlib,hashlib
+          paths=list(pathlib.Path('recovered').glob('*.sqlite'))
+          assert len(paths)==2
+          def digest(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          before={p:digest(p) for p in paths}
+          cat=api.collections()
+          print('CATALOG',json.dumps(cat))
+          assert {'s2_l2','landsat9'} <= {x['source'] for x in cat['collections']}
+          for p in paths:
+              with sqlite3.connect(p) as db:
+                  g=json.loads(db.execute('select geometry from territory limit 1').fetchone()[0])
+              for name in ['*','sentinel-2-l2a','landsat9']:
+                  result=api.scene_search(api.SceneSearch(collections=[name],datetime='2026-11-01T00:00:00Z/2026-12-31T23:59:59Z',intersects=g))
+                  print(name,result['numberMatched'],[f['properties']['native_source'] for f in result['features']])
+                  if name!='*':assert all(f['properties']['native_source']==('s2_l2' if name=='sentinel-2-l2a' else name) for f in result['features'])
+          result=api.scene_search(api.SceneSearch(collections=['*'],datetime='2026-11-01T00:00:00Z/2026-12-31T23:59:59Z',bbox=[-180,-89,180,89]))
+          assert {'s2_l2','landsat9'} <= {f['properties']['native_source'] for f in result['features']}
+          assert before=={p:digest(p) for p in paths}
+          print('PASS: multi-source search and unchanged archives')
+          PY
