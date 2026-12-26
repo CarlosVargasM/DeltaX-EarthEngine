@@ -11,7 +11,8 @@
 ## Estimaciones independientes
 - **Mapa anual de la ESA** (CCI Biomass v7.0, unos 100 m): biomasa leñosa de 2015 a 2024 en los 28 territorios, con su desviación. Lo calcula DeltaX-MRV en `data/esa-biomass/territories.json`.
 - **LiDAR aéreo**: altura del dosel del Parque Natural Metropolitano (26-05-2023) convertida en biomasa con una ecuación publicada para bosque tropical de Costa Rica ([Taylor y otros, 2015](https://doi.org/10.1371/journal.pone.0126748)), en `data/lidar-biomass/territories.json` de DeltaX-MRV.
-- **Resultado del contraste**: en el bosque de Panamá el modelo por NDVI da unas 42 t/ha (mayo de 2023), el LiDAR 99 ± 36 y la ESA 138 ± 105 en la misma superficie medida. En las cooperativas el modelo suele quedar por encima de la ESA. El modelo por NDVI se satura en bosque y confunde follaje de cultivo con madera.
+- **Láser GEDI de la NASA** (L4A versión 2.1, puntos de unos 25 m de 2019 a 2025; la versión 3 no se usa porque [la NASA avisó de un error](https://forum.earthdata.nasa.gov/viewtopic.php?t=8261) en los bosques de la región que incluye Centroamérica): mediana y media de los puntos medidos dentro de cada territorio, en `data/gedi-biomass/territories.json` de DeltaX-MRV. Describe los puntos que cruzó el láser, no todo el territorio. Una sola pasada puede traer valores extremos (hasta 1.106 t/ha en El Sunza), por eso se da también la mediana.
+- **Resultado del contraste**: en el bosque de Panamá el modelo por NDVI da unas 42 t/ha (mayo de 2023), el LiDAR 99 ± 36 y la ESA 138 ± 105 en la misma superficie medida; GEDI da una mediana de 122 en 41 puntos de todo el parque. En las cooperativas el modelo suele quedar por encima de la ESA. El modelo por NDVI se satura en bosque y confunde follaje de cultivo con madera.
 
 ### Qué datos de campo necesita cada estimación
 | Resultado | ¿Exige medición de campo? | Alternativa utilizada |
