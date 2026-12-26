@@ -44,11 +44,18 @@ def scope(path):
     if any(not g.is_valid or g.is_empty for g in geoms.values()):raise ValueError("Invalid scope")
     return geoms,hashlib.sha256(raw).hexdigest()
 def open_db(path,geoms,sha):
+    """Open the SQL for the current master. A territory that is new, changed or gone makes the granules pending again."""
     db=sqlite3.connect(path);db.executescript(SCHEMA)
-    for k,g in geoms.items():
-        old=db.execute("SELECT snapshot_sha256 FROM scope WHERE id=?",(k,)).fetchone()
-        if old and old[0]!=sha:raise ValueError("Existing SQL has a different geometry snapshot")
-        db.execute("INSERT OR IGNORE INTO scope VALUES(?,?,?)",(k,encoded(mapping(g)),sha))
+    wanted={k:encoded(mapping(g)) for k,g in geoms.items()}
+    stored=dict(db.execute("SELECT id,geometry FROM scope"))
+    if stored and stored!=wanted:
+        changed=[k for k in stored.keys()|wanted.keys() if stored.get(k)!=wanted.get(k)]
+        db.executemany("DELETE FROM sample WHERE territory=?",[(k,) for k in changed])
+        db.executemany("DELETE FROM scope WHERE id=?",[(k,) for k in changed])
+        db.execute("UPDATE granule SET status='pending'")
+        db.execute("DELETE FROM search_window")
+        print(json.dumps({"scope_changed":sorted(changed)}),flush=True)
+    db.executemany("INSERT INTO scope VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET snapshot_sha256=excluded.snapshot_sha256",[(k,g,sha) for k,g in wanted.items()])
     db.commit()
     if db.execute("PRAGMA integrity_check").fetchone()!=("ok",):raise ValueError("Prior SQL integrity error")
     return db

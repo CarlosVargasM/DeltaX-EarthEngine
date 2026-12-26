@@ -388,9 +388,11 @@ def main():
     for path in sorted(out.glob("*-*.json")):
         d = json.loads(path.read_text(encoding="utf-8"))
         ready = [m for m in d["months"] if m["status"] == "calculated"]
+        latest = next((m for m in reversed(ready) if not m["partial"]), ready[-1] if ready else None)
         index.append({**{k: d["territory"][k] for k in ("id", "name", "country", "master_area_ha", "geometry_sha256")},
                       "file": path.name, "first_month": d["months"][0]["month"], "last_month": d["months"][-1]["month"],
-                      "months_calculated": len(ready), "generated_at": d["generated_at"]})
+                      "months_calculated": len(ready), "generated_at": d["generated_at"],
+                      "latest": latest and {k: latest[k] for k in ("month", "partial", "ndvi_mean", "coverage_pct", "area_valid_ha", "biomass_t", "biomass_t_ha", "co2_t", "co2_t_ha")}})
     (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if any(m["status"] == "processing_error" for r in results.values() for m in r["months"]):
         raise SystemExit("Some months could not be processed; see the output")

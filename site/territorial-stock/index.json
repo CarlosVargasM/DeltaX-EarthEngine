@@ -9,7 +9,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 10,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.80854,
+   "coverage_pct": 99.975,
+   "area_valid_ha": 60.6126,
+   "biomass_t": 2950.795,
+   "biomass_t_ha": 48.6829,
+   "co2_t": 5085.204,
+   "co2_t_ha": 83.8968
+  }
  },
  {
   "id": "PA-BIOMUSEO-01",
@@ -21,7 +32,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 12,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.69487,
+   "coverage_pct": 94.281,
+   "area_valid_ha": 10.2594,
+   "biomass_t": 406.166,
+   "biomass_t_ha": 39.5896,
+   "co2_t": 699.959,
+   "co2_t_ha": 68.2262
+  }
  },
  {
   "id": "PA-PNM-01",
@@ -33,7 +55,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 10,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.81475,
+   "coverage_pct": 70.163,
+   "area_valid_ha": 145.8994,
+   "biomass_t": 7175.373,
+   "biomass_t_ha": 49.1803,
+   "co2_t": 12365.559,
+   "co2_t_ha": 84.754
+  }
  },
  {
   "id": "SV-01",
@@ -45,7 +78,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.60185,
+   "coverage_pct": 99.211,
+   "area_valid_ha": 97.5399,
+   "biomass_t": 3135.675,
+   "biomass_t_ha": 32.1476,
+   "co2_t": 5403.814,
+   "co2_t_ha": 55.401
+  }
  },
  {
   "id": "SV-02",
@@ -57,7 +101,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.53922,
+   "coverage_pct": 98.435,
+   "area_valid_ha": 137.7894,
+   "biomass_t": 3739.308,
+   "biomass_t_ha": 27.1378,
+   "co2_t": 6444.073,
+   "co2_t_ha": 46.7676
+  }
  },
  {
   "id": "SV-03",
@@ -69,7 +124,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.64248,
+   "coverage_pct": 98.088,
+   "area_valid_ha": 584.532,
+   "biomass_t": 20691.355,
+   "biomass_t_ha": 35.3982,
+   "co2_t": 35658.102,
+   "co2_t_ha": 61.0028
+  }
  },
  {
   "id": "SV-04",
@@ -81,7 +147,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.56156,
+   "coverage_pct": 96.319,
+   "area_valid_ha": 375.7992,
+   "biomass_t": 10869.994,
+   "biomass_t_ha": 28.925,
+   "co2_t": 18732.623,
+   "co2_t_ha": 49.8474
+  }
  },
  {
   "id": "SV-05",
@@ -93,7 +170,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.69046,
+   "coverage_pct": 97.091,
+   "area_valid_ha": 474.2947,
+   "biomass_t": 18609.623,
+   "biomass_t_ha": 39.2364,
+   "co2_t": 32070.583,
+   "co2_t_ha": 67.6174
+  }
  },
  {
   "id": "SV-06",
@@ -105,7 +193,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.78109,
+   "coverage_pct": 99.988,
+   "area_valid_ha": 83.8141,
+   "biomass_t": 3896.281,
+   "biomass_t_ha": 46.4872,
+   "co2_t": 6714.591,
+   "co2_t_ha": 80.1129
+  }
  },
  {
   "id": "SV-07",
@@ -117,7 +216,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.80908,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 1.0006,
+   "biomass_t": 48.757,
+   "biomass_t_ha": 48.7263,
+   "co2_t": 84.024,
+   "co2_t_ha": 83.9716
+  }
  },
  {
   "id": "SV-08",
@@ -129,7 +239,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.68394,
+   "coverage_pct": 98.625,
+   "area_valid_ha": 225.1316,
+   "biomass_t": 8715.928,
+   "biomass_t_ha": 38.7148,
+   "co2_t": 15020.448,
+   "co2_t_ha": 66.7185
+  }
  },
  {
   "id": "SV-09",
@@ -141,7 +262,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.69838,
+   "coverage_pct": 93.917,
+   "area_valid_ha": 30.31,
+   "biomass_t": 1208.467,
+   "biomass_t_ha": 39.8703,
+   "co2_t": 2082.592,
+   "co2_t_ha": 68.7098
+  }
  },
  {
   "id": "SV-10",
@@ -153,7 +285,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.77466,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 70.8459,
+   "biomass_t": 3256.981,
+   "biomass_t_ha": 45.9727,
+   "co2_t": 5612.864,
+   "co2_t_ha": 79.2263
+  }
  },
  {
   "id": "SV-11",
@@ -165,7 +308,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.7626,
+   "coverage_pct": 98.468,
+   "area_valid_ha": 59.649,
+   "biomass_t": 2684.692,
+   "biomass_t_ha": 45.0082,
+   "co2_t": 4626.619,
+   "co2_t_ha": 77.5641
+  }
  },
  {
   "id": "SV-12",
@@ -177,7 +331,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.71483,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 16.7722,
+   "biomass_t": 690.789,
+   "biomass_t_ha": 41.1866,
+   "co2_t": 1190.46,
+   "co2_t_ha": 70.9782
+  }
  },
  {
   "id": "SV-13",
@@ -189,7 +354,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.86438,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 15.0759,
+   "biomass_t": 801.295,
+   "biomass_t_ha": 53.1506,
+   "co2_t": 1380.899,
+   "co2_t_ha": 91.5962
+  }
  },
  {
   "id": "SV-14",
@@ -201,7 +377,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.82043,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 81.0416,
+   "biomass_t": 4022.449,
+   "biomass_t_ha": 49.6344,
+   "co2_t": 6932.021,
+   "co2_t_ha": 85.5366
+  }
  },
  {
   "id": "SV-15",
@@ -213,7 +400,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.64769,
+   "coverage_pct": 96.123,
+   "area_valid_ha": 438.2064,
+   "biomass_t": 15694.379,
+   "biomass_t_ha": 35.815,
+   "co2_t": 27046.647,
+   "co2_t_ha": 61.7213
+  }
  },
  {
   "id": "SV-16",
@@ -225,7 +423,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.81286,
+   "coverage_pct": 99.55,
+   "area_valid_ha": 35.8353,
+   "biomass_t": 1756.961,
+   "biomass_t_ha": 49.0287,
+   "co2_t": 3027.829,
+   "co2_t_ha": 84.4929
+  }
  },
  {
   "id": "SV-17",
@@ -237,7 +446,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.60815,
+   "coverage_pct": 99.131,
+   "area_valid_ha": 24.6279,
+   "biomass_t": 804.143,
+   "biomass_t_ha": 32.6517,
+   "co2_t": 1385.806,
+   "co2_t_ha": 56.2697
+  }
  },
  {
   "id": "SV-18",
@@ -249,7 +469,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.68226,
+   "coverage_pct": 98.725,
+   "area_valid_ha": 82.8737,
+   "biomass_t": 3197.32,
+   "biomass_t_ha": 38.5806,
+   "co2_t": 5510.048,
+   "co2_t_ha": 66.4873
+  }
  },
  {
   "id": "SV-19",
@@ -261,7 +492,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.70943,
+   "coverage_pct": 94.045,
+   "area_valid_ha": 30.0786,
+   "biomass_t": 1225.847,
+   "biomass_t_ha": 40.7547,
+   "co2_t": 2112.544,
+   "co2_t_ha": 70.234
+  }
  },
  {
   "id": "SV-20",
@@ -273,7 +515,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.7076,
+   "coverage_pct": 99.512,
+   "area_valid_ha": 5.0008,
+   "biomass_t": 203.072,
+   "biomass_t_ha": 40.6081,
+   "co2_t": 349.961,
+   "co2_t_ha": 69.9814
+  }
  },
  {
   "id": "SV-21",
@@ -285,7 +538,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.75557,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 25.0178,
+   "biomass_t": 1111.931,
+   "biomass_t_ha": 44.4456,
+   "co2_t": 1916.227,
+   "co2_t_ha": 76.5945
+  }
  },
  {
   "id": "SV-22",
@@ -297,7 +561,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.63373,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 1.0041,
+   "biomass_t": 34.839,
+   "biomass_t_ha": 34.6983,
+   "co2_t": 60.04,
+   "co2_t_ha": 59.7968
+  }
  },
  {
   "id": "SV-23",
@@ -309,7 +584,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.71399,
+   "coverage_pct": 97.491,
+   "area_valid_ha": 17.5374,
+   "biomass_t": 721.128,
+   "biomass_t_ha": 41.1195,
+   "co2_t": 1242.743,
+   "co2_t_ha": 70.8626
+  }
  },
  {
   "id": "SV-24",
@@ -321,7 +607,18 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.80589,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 8.0316,
+   "biomass_t": 389.301,
+   "biomass_t_ha": 48.4714,
+   "co2_t": 670.895,
+   "co2_t_ha": 83.5323
+  }
  },
  {
   "id": "SV-25",
@@ -333,6 +630,17 @@
   "first_month": "2025-12",
   "last_month": "2026-12",
   "months_calculated": 13,
-  "generated_at": "2026-12-26T13:24:47+00:00"
+  "generated_at": "2026-12-26T13:24:47+00:00",
+  "latest": {
+   "month": "2026-11",
+   "partial": false,
+   "ndvi_mean": 0.57106,
+   "coverage_pct": 100.0,
+   "area_valid_ha": 0.5175,
+   "biomass_t": 15.362,
+   "biomass_t_ha": 29.6845,
+   "co2_t": 26.473,
+   "co2_t_ha": 51.1563
+  }
  }
 ]
