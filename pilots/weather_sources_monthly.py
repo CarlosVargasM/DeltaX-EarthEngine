@@ -81,7 +81,9 @@ def run(source,month,territory):
     today=datetime.now(UTC).replace(hour=0,minute=0,second=0,microsecond=0)
     end=min(start+timedelta(days=calendar.monthrange(year,m)[1]),today)
     if end<=start: raise ValueError("The month has not started")
-    place=load_territories()[0][territory]
+    places=load_territories()[0]
+    territory=territory or next(iter(places))
+    place=places[territory]
     center=unary_union(place["polygons"]).centroid
     result={"territory":territory,"geometry_sha256":place["geometry_sha256"],"month":month,"start_utc":start.isoformat(),"end_exclusive_utc":end.isoformat(),
         "partial_month":end.day!=1,"source":source,"native_resolution_degrees":0.1,
@@ -98,7 +100,7 @@ def run(source,month,territory):
             cloud_cover_pct=None,method="Four fixed UTC samples/day; cold IR frequency is not actual cloud cover")
     else:
         times=frame_times(start,end,15)
-        if end<=datetime(2026,11,1,tzinfo=UTC):
+        if year<2026:  # The open archive starts in 2026; the Earth Engine copy needs an access request.
             n,valid,total=pardig_gee(start,end,center)
             result.update(collection_frames=n,method="GEE native cell sum of 15-minute rates")
             observed_mm=float(total)*250 if total is not None and valid else None

@@ -1,5 +1,8 @@
 name: Soil and ecology native acquisition
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/soil-ecology.yml', 'pilots/soil_ecology_download.py', 'engine/soil_ecology.py']
   workflow_dispatch:
     inputs:
       territory:
@@ -49,11 +52,15 @@ jobs:
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
       - name: Acquire native cells and ecological context
+        shell: bash
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
           TERRITORY: ${{ inputs.territory }}
           PYTHONPATH: .:pilots
-        run: python -u pilots/soil_ecology_download.py --out soil-output ${TERRITORY:+--territory "$TERRITORY"}
+        run: python -u pilots/soil_ecology_download.py --out soil-output ${TERRITORY:+--territory "$TERRITORY"} 2>&1 | tee run.log
+      - name: Show the cause of a failure
+        if: failure()
+        run: tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

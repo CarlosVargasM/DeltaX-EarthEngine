@@ -1,6 +1,16 @@
-name: Descarga satelital incremental - 28 territorios
+name: Descarga satelital incremental de los territorios del maestro
+# Cada ejecución continúa donde terminó la anterior. La cuota diaria gratuita de Earth Engine puede
+# detenerla antes del final: lo ya descargado se conserva y basta con volver a ejecutarla otro día.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/territorial-download-20261201-18.yml', 'pilots/territorial_date_download.py', 'pilots/panama_numeric.py']
   workflow_dispatch:
+    inputs:
+      start:
+        description: First day, YYYY-MM-DD; the start of the incremental archive when empty
+      end:
+        description: Exclusive last day, YYYY-MM-DD; today when empty
 permissions:
   contents: read
   actions: read
@@ -13,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         country: [SV, PA]
         source: ["era5_land","era5_daily","chirps","gpm","s2_l1","s2_l2","s2_cloud","s1","landsat8","landsat9","dynamic_world","modis_lst","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","smap","s5_co","s5_no2","s5_so2","s5_ch4","s5_o3","s5_hcho","s5_aerosol","s5_aerosol_height","s5_cloud","lights","sea_temp"]
@@ -41,9 +52,6 @@ jobs:
           if [ -n "$RUN" ]; then
             gh run download "$RUN" --name "$NAME" --dir prior
             cp "prior/$COUNTRY-$SOURCE.sqlite" "data/$COUNTRY-$SOURCE.sqlite"
-          elif [ "$COUNTRY" = PA ]; then
-            gh run download 49806318114 --name "pa15-gee-$SOURCE" --dir prior
-            cp "prior/panama-$SOURCE.sqlite" "data/$COUNTRY-$SOURCE.sqlite"
           fi
       - uses: google-github-actions/auth@v3
         with:
@@ -51,13 +59,19 @@ jobs:
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
       - name: Download missing observations through yesterday in Chile
+        shell: bash
         env:
+          START: ${{ inputs.start || '2026-12-01' }}
+          LAST: ${{ inputs.end }}
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
-          END=$(TZ=America/Santiago date +%F)
-          python -u pilots/territorial_date_download.py --start 2026-12-01 --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
+          END=${LAST:-$(TZ=America/Santiago date +%F)}
+          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" 2>&1 | tee run.log
+      - name: Show the cause of a failure
+        if: failure()
+        run: tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

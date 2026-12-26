@@ -1,28 +1,57 @@
-name: Independent Earth Engine check of a master territory
+name: Independent Earth Engine check of the master territories
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/gee-territory-check.yml'
+      - 'pilots/gee_territory_check.py'
   workflow_dispatch:
     inputs:
       territory:
-        description: Territory of the DeltaX master
-        required: true
+        description: Territory of the DeltaX master; every territory when empty
       months:
-        description: Months separated by spaces, YYYY-MM
-        required: true
+        description: Months separated by spaces, YYYY-MM; the last complete month and the same one a year earlier when empty
       random_forest:
         description: Also train the experimental Random Forest
         type: boolean
         default: false
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: gee-territory-check
   cancel-in-progress: false
 jobs:
-  check:
+  select:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      territories: ${{ steps.list.outputs.territories }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'numpy>=2,<3' 'shapely>=2.1,<3' 'pyproj>=3.6,<4'
+      - id: list
+        env:
+          TERRITORY: ${{ inputs.territory }}
+        run: |
+          if [ -n "$TERRITORY" ]; then LIST=$(jq -nc --arg t "$TERRITORY" '[$t]'); else LIST=$(python pilots/gee_territory_check.py --list); fi
+          echo "territories=$LIST" >> "$GITHUB_OUTPUT"
+  check:
+    needs: select
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        territory: ${{ fromJSON(needs.select.outputs.territories) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,17 +66,51 @@ jobs:
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
       - name: Select the scenes again in Earth Engine and compare
+        shell: bash
         env:
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
-          TERRITORY: ${{ inputs.territory }}
+          TERRITORY: ${{ matrix.territory }}
           MONTHS: ${{ inputs.months }}
           EXTRA: ${{ inputs.random_forest && '--random-forest' || '' }}
         run: |
           read -r -a LIST <<< "$MONTHS"
-          python pilots/gee_territory_check.py --territory "$TERRITORY" --months "${LIST[@]}" $EXTRA
+          python -u pilots/gee_territory_check.py --territory "$TERRITORY" ${LIST:+--months "${LIST[@]}"} $EXTRA 2>&1 | tee run.log
+      - name: Show the cause of a failure
+        if: failure()
+        run: tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gee-territory-check-${{ inputs.territory }}
+          name: gee-territory-check-${{ matrix.territory }}
           path: gee-territory-check/
           if-no-files-found: error
+  publish:
+    needs: check
+    if: ${{ !cancelled() && !inputs.territory }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'numpy>=2,<3' 'shapely>=2.1,<3' 'pyproj>=3.6,<4'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gee-territory-check-*
+          path: reports
+      - run: python pilots/gee_territory_check.py --merge reports --out site/territorial-stock/gee-check.json
+      - name: Publish the comparison and the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/territorial-stock/gee-check.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update the independent Earth Engine check"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh workflow run pages.yml --ref main
