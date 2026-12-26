@@ -1,43 +1,43 @@
 {
-  "run_id": "51683690906",
+  "run_id": "51956394877",
   "countries": {
     "PA": {
-      "sha256": "4fab3bee1de090a54f22e2513f6245e6aa2ad8b49d1bbabb883a7642097fb8db",
+      "sha256": "404455b7fc53ab45cd8437d53c4bd6b701a041cb65caae0caf799dbfe1de5795",
       "bytes": 77824,
       "samples": 0,
       "windows": [
         [
           "ATL03",
           "2026-12-01",
-          "2026-12-23",
+          "2026-12-25",
           0,
           "no_acquisitions"
         ],
         [
           "GEDI02_A",
           "2026-12-01",
-          "2026-12-23",
+          "2026-12-25",
           0,
           "no_acquisitions"
         ],
         [
           "GEDI02_B",
           "2026-12-01",
-          "2026-12-23",
+          "2026-12-25",
           0,
           "no_acquisitions"
         ],
         [
           "GEDI04_A",
           "2026-12-01",
-          "2026-12-23",
+          "2026-12-25",
           0,
           "no_acquisitions"
         ]
       ]
     },
     "SV": {
-      "sha256": "785354301f39b408b87b4520a41566f4cd570fb05312051bc60caf7a7d9e0bbf",
+      "sha256": "b1004842e4df25bbbc88584cc49e1ad3c00a75faa8888ddd01b94bcf5295241a",
       "bytes": 2949120,
       "samples": 0,
       "windows": [
@@ -66,6 +66,34 @@
           "GEDI04_A",
           "2026-12-01",
           "2026-12-23",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "ATL03",
+          "2026-12-01",
+          "2026-12-25",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI02_A",
+          "2026-12-01",
+          "2026-12-25",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI02_B",
+          "2026-12-01",
+          "2026-12-25",
+          0,
+          "no_acquisitions"
+        ],
+        [
+          "GEDI04_A",
+          "2026-12-01",
+          "2026-12-25",
           0,
           "no_acquisitions"
         ]
