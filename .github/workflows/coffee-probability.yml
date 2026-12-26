@@ -1,0 +1,65 @@
+name: Coffee probability over candidate parcels
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/coffee-probability.yml
+      - pilots/coffee_probability.py
+      - tests/test_coffee_probability.py
+permissions:
+  contents: read
+concurrency:
+  group: coffee-probability
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_coffee_probability.py -v
+  compute:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MRV_COMMIT: 2415d194328c5d83bed2d82973fe0ade2808cc4f
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: ${{ env.MRV_COMMIT }}
+          path: mrv
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
+          service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GEE_PROJECT_ID }}
+      - name: Compute mean probability without classifying coffee
+        env:
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+          PYTHONPATH: .:pilots
+        run: >
+          python -u pilots/coffee_probability.py --territory SV-05 --master-commit "$MRV_COMMIT"
+          --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --out coffee.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coffee-probability
+          path: coffee.json
+          retention-days: 90
