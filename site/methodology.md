@@ -1,4 +1,18 @@
-# EarthEngine — fuentes, alcance y trazabilidad
-- [Google Earth Engine](https://developers.google.com/earth-engine/), [catálogo oficial](https://developers.google.com/earth-engine/datasets/), [filtros](https://developers.google.com/earth-engine/guides/ic_filtering). Catálogo y consulta Python existente conservados.
-- [CSV original](piloto-san-carlos.csv), [documentación previa](https://github.com/CarlosVargasM/DeltaX-EarthEngine/tree/main/docs), [consulta territorial](https://github.com/CarlosVargasM/DeltaX-EarthEngine/blob/main/docs/consulta-territorial.md). Los valores se leen sin recalcular ni redondear el archivo original. Variaciones sobre superficie común ya publicada; no restar existencias con diferente cobertura. Diciembre 2026 es parcial. Estimación de existencias, no créditos ni remociones verificadas.
-- El Salvador, Perú, República Dominicana y Panamá. Solo San Carlos Dos tiene esta serie; ningún valor se atribuye a otro lugar. El selector territorial común abre consulta independiente; falta ejecución autenticada de GEE por territorio, mapas temáticos del piloto y nuevos resultados validados.
+# EarthEngine: fuentes, método y límites
+
+## Existencias de biomasa y CO₂ almacenado por territorio
+- **Territorios:** todos los del maestro de DeltaX-MRV (`DeltaX-Master-Cooperatives.json` y `DeltaX-Master-Geometries.json`). Ninguna superficie, coordenada ni lista de territorios está escrita en el programa. Cada serie guarda la huella SHA-256 de la geometría usada; la página avisa cuando el maestro cambia después del cálculo.
+- **Imágenes:** Copernicus Sentinel-2 L2A Colección 1, archivo público Earth Search, píxel de 10 m.
+- **Modelo SQL056 v2:** biomasa aérea (t/ha) = (NDVI − 0,2) × 80; carbono = 0,47 × biomasa; CO₂ almacenado = carbono × 44/12.
+- **Selección:** clases SCL 4 y 5, NDVI no negativo y al menos 70 % de cobertura válida. En cada grupo de parcelas cercanas se usa la última escena del mes que cumple; las parcelas de un territorio pueden tener fechas distintas dentro del mes.
+- **Variación mensual:** solo sobre la superficie válida común a los dos meses. Las toneladas de meses con distinta cobertura no se restan.
+- **Programa:** [`engine/territorial_stock.py`](https://github.com/CarlosVargasM/DeltaX-EarthEngine/blob/main/engine/territorial_stock.py). Comprobación independiente en Google Earth Engine: [`pilots/gee_territory_check.py`](https://github.com/CarlosVargasM/DeltaX-EarthEngine/blob/main/pilots/gee_territory_check.py).
+
+## Límites
+- Es una estimación exploratoria de existencias. El modelo es lineal, depende solo del NDVI y no tiene calibración local con parcelas de campo.
+- Una variación del NDVI puede deberse a la estación, la humedad, la cosecha o la nubosidad residual. No es captura ni emisión de CO₂, y no es un crédito de carbono.
+- Los polígonos cooperativos son parcelas agrícolas candidatas (FTW 2025), aprobadas como ámbito de trabajo; no son límites legales.
+- Un mes sin escena válida queda sin dato. No se rellena ni se interpola.
+
+## Catálogo
+[Google Earth Engine](https://developers.google.com/earth-engine/datasets/). La presencia de un conjunto en el catálogo no garantiza píxeles válidos en un territorio.

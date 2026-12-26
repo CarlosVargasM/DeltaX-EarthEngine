@@ -9,7 +9,7 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1] / 'cfd' / 'run_geographic_pilot.py'
 
 
-def reader(rows, geometry):
+def reader(rows, geometry, ident='SV-05'):
     class Response:
         def __init__(self, value):
             self.content = json.dumps(value).encode()
@@ -31,6 +31,7 @@ def reader(rows, geometry):
              or (isinstance(node, ast.Assign) and any(getattr(t, 'id', None) in names for t in node.targets))]
     scope = {'requests': Requests, 'hashlib': hashlib, 'math': math}
     exec(compile(ast.Module(body=parts, type_ignores=[]), str(SOURCE), 'exec'), scope)
+    scope['COOPERATIVE_ID'] = ident
     return scope['master_reference']
 
 
@@ -45,7 +46,9 @@ class MasterReferenceTest(unittest.TestCase):
     def test_any_master_size(self):
         for count in (5, 25, 28, 400):
             with self.subTest(count=count):
-                self.assertEqual(reader(*master(count))()[:2], (13.5, -88.5))
+                rows, geometry = master(count)
+                for ident in (rows[0]['id'], rows[-1]['id']):
+                    self.assertEqual(reader(rows, geometry, ident)()[:2], (13.5, -88.5))
 
     def test_missing_or_duplicated_cooperative_is_rejected(self):
         rows, geometry = master(28)

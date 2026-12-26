@@ -40,9 +40,12 @@ def extract(src, geom, path, meta):
     return stats
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--out",type=Path,required=True);a=p.parse_args();out=a.out;out.mkdir(parents=True,exist_ok=True)
+    p=argparse.ArgumentParser();p.add_argument("--out",type=Path,required=True);p.add_argument("--territory",action="append",help="Master ID; repeatable. Default: every territory");a=p.parse_args();out=a.out;out.mkdir(parents=True,exist_ok=True)
     geoms={**territories("SV","mrv/engine"),**territories("PA","mrv/engine")}
-    geoms={k:v for k,v in geoms.items() if k=="SV-05" or k.startswith("PA-")}
+    if a.territory:
+        unknown=set(a.territory)-set(geoms)
+        if unknown:raise SystemExit("Not in the master: "+", ".join(sorted(unknown)))
+        geoms={k:geoms[k] for k in a.territory}
     report={"schema_version":1,"source":"OpenLandMap-soildb","catalog":CATALOG,"citation":"https://doi.org/10.5194/essd-2025-336","license":"CC-BY-4.0","period":"2020-2022","created_at":datetime.now(timezone.utc).isoformat(),"territories":{k:{"layers":{}} for k in geoms}}
     failures=0
     for meta in catalog():

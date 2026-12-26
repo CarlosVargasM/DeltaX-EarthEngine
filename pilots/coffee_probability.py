@@ -77,7 +77,7 @@ def records(territory, stats, geometry_record):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--territory", default="SV-05")
+    a.add_argument("--territory", required=True)
     a.add_argument("--master-dir", default="mrv/engine")
     a.add_argument("--master-commit", required=True)
     a.add_argument("--run-url", required=True)

@@ -1,30 +1,23 @@
 """Territorial date-window adapter; preserve the existing numerical engine and SQL schema."""
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-import argparse, base64, gzip, hashlib, json, sqlite3
+import argparse, json, sqlite3, sys
 from pathlib import Path
 from types import SimpleNamespace
-from shapely.geometry import shape, mapping
+from shapely.geometry import shape
 from shapely.ops import unary_union
 import panama_numeric as engine
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
+from territorial_stock import load_territories
 
 def territories(country, master_dir):
-    if country == "PA":
-        return engine.geometry()
-    p = Path(master_dir)
-    registry = json.loads((p / "DeltaX-Master-Cooperatives.json").read_text())
-    geometries = json.loads((p / "DeltaX-Master-Geometries.json").read_text())["cooperatives"]
-    ids = {r["id"] for r in registry if r["country"] == "SV"}
-    assert ids == {f"SV-{i:02d}" for i in range(1, 26)} == set(geometries)
-    out = {}
-    for tid in sorted(ids):
-        record = geometries[tid]
-        raw = gzip.decompress(base64.b64decode(record["geometry_gzip"]))
-        assert hashlib.sha256(raw).hexdigest() == record["sha256"], tid
-        geo = json.loads(raw)
-        g = unary_union([shape(f["geometry"]) for f in geo["features"]])
+    """Every territory of the country in the master, whatever their number."""
+    found, _ = load_territories(master_dir)
+    out = {i: unary_union(t["polygons"]) for i, t in sorted(found.items()) if t["country"] == country}
+    if not out:
+        raise ValueError("No territories of the country in the master: " + country)
+    for tid, g in out.items():
         assert g.is_valid and not g.is_empty, tid
-        out[tid] = g
     return out
 
 def main():
@@ -37,15 +30,15 @@ def main():
     p.add_argument("--end", default=datetime.now(ZoneInfo("America/Santiago")).date().isoformat(), help="Exclusive end date")
     a = p.parse_args()
     today = datetime.now(ZoneInfo("America/Santiago")).date()
-    if not date(2026,12,1) <= date.fromisoformat(a.start) < date.fromisoformat(a.end) <= today:
-        p.error("Invalid authorized date window")
+    if not date.fromisoformat(a.start) < date.fromisoformat(a.end) <= today:
+        p.error("Invalid date window: the start must precede the end, and the end cannot be in the future")
     geoms = territories(a.country, a.master_dir)
     if Path(a.output).exists():
         with sqlite3.connect(a.output) as db:
             assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
             for tid, raw in db.execute("SELECT id,geometry FROM territory"):
                 assert tid in geoms and shape(json.loads(raw)).equals(geoms[tid]), tid
-    print("AUTHORIZED_TERRITORIES", sorted(geoms), flush=True)
+    print("TERRITORIES", sorted(geoms), flush=True)
     engine.geometry = lambda: geoms
     engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output))
 

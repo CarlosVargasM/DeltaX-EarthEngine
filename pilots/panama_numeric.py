@@ -73,13 +73,14 @@ def db_open(path):
     """)
     return db
 
-def geometry():
-    grouped=defaultdict(list)
-    for f in json.loads(Path("pilots/panama_nov2026.geojson").read_text())["features"]:
-        grouped[f["properties"]["territory_id_proposed"]].append(shape(f["geometry"]))
-    assert set(grouped)=={"PA-BIOMUSEO-01","PA-PNM-01","PA-ANCON-01"}
-    out={k:unary_union(v) for k,v in grouped.items()}
-    assert all(g.is_valid and not g.is_empty for g in out.values())
+def geometry(master_dir=None):
+    """Panama territories of the DeltaX master."""
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"engine"))
+    from territorial_stock import load_territories
+    found,_=load_territories(master_dir)
+    out={i:unary_union(t["polygons"]) for i,t in found.items() if t["country"]=="PA"}
+    assert out and all(g.is_valid and not g.is_empty for g in out.values())
     return out
 
 def fetch_band(db,tid,geom,source,asset,im,band):

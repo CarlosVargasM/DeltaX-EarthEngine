@@ -1,4 +1,4 @@
-"""Weather monthly pilot, independent source observations; UTC and native grid."""
+"""Monthly weather observations for a territory of the DeltaX master; UTC and native grid."""
 import calendar
 import json
 import os
@@ -10,11 +10,14 @@ from pathlib import Path
 import ee
 import numpy as np
 import xarray as xr
-from shapely.geometry import shape
-from san_carlos_10ha import source_geometry
+import google.auth
+from google.auth.transport.requests import Request
+from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
+from territorial_stock import load_territories
 
 UTC = timezone.utc
-CUTOFF = datetime(2026,12,6,0,tzinfo=UTC)
 PARDIG = "projects/gcp-public-data-weathernext/assets/PARDIG_1_NRT"
 COLD_K = 235.0  # exploratory cold IR proxy, not validated cloud fraction
 LICENSE = "CC BY 4.0; Google LLC experimental datasets"
@@ -56,11 +59,14 @@ def historical_sat(times,center):
     return out
 
 def pardig_gee(start,end,center):
-    ee.Initialize(project=os.environ["GEE_PROJECT_ID"])
+    credentials,_=google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine","https://www.googleapis.com/auth/cloud-platform"])
+    credentials.refresh(Request())
+    ee.Initialize(credentials=credentials,project=os.environ["GEE_PROJECT_ID"])
     p=ee.Geometry.Point([center.x,center.y])
     c=ee.ImageCollection(PARDIG).filterDate(start.isoformat(),end.isoformat()).select("precipitation")
     # Monthly reductions on native grid, mask invalid negative values.
-    c=c.map(lambda im: im.updateMask(im.gte(0)))
+    # A frame published twice is counted once.
+    c=c.distinct("system:time_start").map(lambda im: im.updateMask(im.gte(0)))
     n=c.size().getInfo()
     if not n:
         return 0,0,None
@@ -69,12 +75,15 @@ def pardig_gee(start,end,center):
         reducer=ee.Reducer.first(),geometry=p,crs=proj,maxPixels=100).getInfo()
     return n,int(result.get("count") or 0),result.get("sum")
 
-def run(source,month):
+def run(source,month,territory):
     year,m=map(int,month.split("-"))
     start=datetime(year,m,1,tzinfo=UTC)
-    end=min(start+timedelta(days=calendar.monthrange(year,m)[1]),CUTOFF)
-    center=shape(source_geometry()).centroid
-    result={"pilot":"PILOT-10HA","month":month,"start_utc":start.isoformat(),"end_exclusive_utc":end.isoformat(),
+    today=datetime.now(UTC).replace(hour=0,minute=0,second=0,microsecond=0)
+    end=min(start+timedelta(days=calendar.monthrange(year,m)[1]),today)
+    if end<=start: raise ValueError("The month has not started")
+    place=load_territories()[0][territory]
+    center=unary_union(place["polygons"]).centroid
+    result={"territory":territory,"geometry_sha256":place["geometry_sha256"],"month":month,"start_utc":start.isoformat(),"end_exclusive_utc":end.isoformat(),
         "partial_month":end.day!=1,"source":source,"native_resolution_degrees":0.1,
         "sampling":"nearest native cell to polygon centroid; regional, not farm-scale","license":LICENSE}
     rows=[]

@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check site/app.js && node --check site/terminal.mjs
-      - run: node --test site/pilot-engine.test.mjs
+      - run: node --test site/stock-engine.test.mjs
       - run: node --check site/soil-ecology.mjs
       - name: Retrieve latest main-branch soil and ecology snapshot
         env:
