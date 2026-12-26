@@ -28,6 +28,17 @@ export function summary(d){
     largestDrop:changes.filter(m=>m.delta_co2_t_ha<0).sort(by)[0]??null,largestRise:changes.filter(m=>m.delta_co2_t_ha>0).sort(by).at(-1)??null};
 }
 
+// Mean of the last twelve complete months and of the same months one year before: annual() in engine/territorial_stock.py.
+export function annual(d){
+  const ready=new Map(d.months.filter(m=>m.status==='calculated'&&!m.partial).map(m=>[m.month,m])),last=[...ready.keys()].at(-1);
+  if(!last)return null;
+  const window=Array.from({length:12},(_,i)=>new Date(Date.UTC(+last.slice(0,4),+last.slice(5)-1-i,1)).toISOString().slice(0,7)),before=m=>`${m.slice(0,4)-1}${m.slice(4)}`;
+  const shared=window.filter(m=>ready.has(m)&&ready.has(before(m)));
+  if(shared.length<6)return null;
+  const mean=(names,k)=>names.reduce((s,m)=>s+ready.get(m)[k],0)/names.length;
+  return {first_month:window.at(-1),last_month:last,months:shared.length,biomass_t_ha:mean(shared,'biomass_t_ha'),co2_t_ha:mean(shared,'co2_t_ha'),previous_co2_t_ha:mean(shared.map(before),'co2_t_ha')};
+}
+
 // The series is current only while the master keeps the geometry it was calculated with.
 export async function masterState(d,rows,geometries,digest){
   const id=d.territory.id,row=rows.find(r=>r.id===id);

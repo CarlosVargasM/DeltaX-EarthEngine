@@ -130,5 +130,23 @@ class ExtendTests(unittest.TestCase):
                 ts.extend(old, new)
 
 
+class AnnualTest(unittest.TestCase):
+    @staticmethod
+    def month(name, value, **extra):
+        return {"month": name, "partial": False, "status": "calculated", "biomass_t_ha": value / 2, "co2_t_ha": value, **extra}
+
+    def test_only_months_calculated_in_both_years_count(self):
+        months = [self.month(f"2025-{n:02d}", 10) for n in range(1, 7)] + [self.month("2025-07", 90)]
+        months += [self.month(f"2026-{n:02d}", 20) for n in range(1, 7)] + [self.month("2026-08", 99, partial=True)]
+        self.assertEqual(ts.annual(months), {"first_month": "2025-07", "last_month": "2026-06", "months": 6,
+                                             "biomass_t_ha": 10, "co2_t_ha": 20, "previous_co2_t_ha": 10})
+        self.assertIsNone(ts.annual(months[1:]))
+        self.assertIsNone(ts.annual([]))
+
+    def test_the_series_folder_holds_only_series(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/gee-territory-check.yml").read_text(encoding="utf-8")
+        self.assertNotIn("site/territorial-stock/", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()

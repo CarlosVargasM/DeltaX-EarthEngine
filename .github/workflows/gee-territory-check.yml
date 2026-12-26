@@ -100,14 +100,14 @@ jobs:
         with:
           pattern: gee-territory-check-*
           path: reports
-      - run: python pilots/gee_territory_check.py --merge reports --out site/territorial-stock/gee-check.json
+      - run: python pilots/gee_territory_check.py --merge reports --out site/gee-territory-check.json
       - name: Publish the comparison and the website
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add site/territorial-stock/gee-check.json
+          git add site/gee-territory-check.json
           git diff --cached --quiet && exit 0
           git commit -m "Update the independent Earth Engine check"
           git pull --rebase origin main
