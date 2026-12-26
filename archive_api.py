@@ -188,8 +188,24 @@ def lidar_observations(territory:str,product:str):
     products={"ATL08_V7"}
     if product not in products:raise HTTPException(400,"Unsupported native LiDAR product")
     root=os.environ.get("DELTAX_EE_LIDAR_SQL_DIR")
-    path=Path(root)/("panama-native-"+product+".sqlite") if root else None
-    if path is None or not path.is_file():raise HTTPException(503,"Native LiDAR SQL archive not mounted")
+    candidates=[]
+    if root:
+        candidates.extend(sorted(Path(root).glob("*-"+product+".sqlite")))
+    permanent=Path(__file__).resolve().parent/"data"/"lidar"/"atl08"
+    candidates.extend(sorted(permanent.glob("*-"+product+".sqlite")))
+    path=None
+    for candidate in dict.fromkeys(candidates):
+        if not candidate.is_file():continue
+        try:
+            with sqlite3.connect(candidate.resolve().as_uri()+"?mode=ro",uri=True) as probe:
+                if probe.execute("SELECT 1 FROM scope WHERE id=?",(territory,)).fetchone():
+                    path=candidate
+                    break
+        except sqlite3.Error as e:
+            raise HTTPException(503,"Native LiDAR archive schema unavailable") from e
+    if path is None:
+        if any(p.is_file() for p in candidates):raise HTTPException(404,"Territory not in native archive")
+        raise HTTPException(503,"Native LiDAR SQL archive not mounted")
     db=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,check_same_thread=False)
     db.row_factory=sqlite3.Row
     try:
