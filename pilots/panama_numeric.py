@@ -1,7 +1,6 @@
 """Independent numerical extraction; no raster files. Native cell centers and explicit masks."""
 import ee, os, json, sqlite3, math, argparse, time
 from pathlib import Path
-from collections import defaultdict
 from shapely.geometry import shape, mapping
 from shapely.ops import unary_union
 from pyproj import Transformer
