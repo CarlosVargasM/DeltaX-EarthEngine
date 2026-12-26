@@ -42,6 +42,7 @@ jobs:
           python-version: '3.12'
       - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
       - name: Restore existing numeric SQL without altering archived originals
+        id: restore
         env:
           GH_TOKEN: ${{ github.token }}
           COUNTRY: ${{ matrix.country }}
@@ -49,17 +50,31 @@ jobs:
         run: |
           mkdir -p data prior
           NAME="territorial-dec01-18-$COUNTRY-$SOURCE"
-          RUN=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.workflow_run.id,.created_at] | @tsv' | sort -k2,2r | head -1 | cut -f1)
-          if [ -n "$RUN" ]; then
-            gh run download "$RUN" --name "$NAME" --dir prior
-            cp "prior/$COUNTRY-$SOURCE.sqlite" "data/$COUNTRY-$SOURCE.sqlite"
+          set -euo pipefail
+          ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.created_at,.id] | @tsv' | sort -k1,1r -k2,2nr | sed -n '1s/.*\t//p')
+          if [ -z "$ID" ]; then
+            echo "::error::Existing SQL archive unavailable; no automatic initialization"
+            exit 1
           fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
+          unzip -p prior/archive.zip "$COUNTRY-$SOURCE.sqlite" > prior/archive.sqlite
+          test -s prior/archive.sqlite
+          mv prior/archive.sqlite "data/$COUNTRY-$SOURCE.sqlite"
+          echo "Restored artifact ID $ID (legacy recovery; not proof of complete central SQL)"
+      - name: Verify recovered SQL and master before authentication
+        id: preflight
+        env:
+          COUNTRY: ${{ matrix.country }}
+          SOURCE: ${{ matrix.source }}
+        run: |
+          python -u pilots/territorial_date_download.py --inventory-only --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
       - name: Download missing observations through yesterday in Chile
+        id: acquire
         shell: bash
         env:
           START: ${{ inputs.start || '2026-12-01' }}
@@ -72,9 +87,9 @@ jobs:
           python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" 2>&1 | tee run.log
       - name: Show the cause of a failure
         if: failure()
-        run: tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'
+        run: test ! -f run.log || tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.preflight.outcome == 'success' && steps.acquire.outcome != 'skipped'
         with:
           name: territorial-dec01-18-${{ matrix.country }}-${{ matrix.source }}
           path: data/*.sqlite
@@ -100,18 +115,26 @@ jobs:
           python-version: '3.12'
       - run: pip install earthengine-api==1.7.55 earthaccess h5py numpy shapely rasterio requests pyproj affine
       - name: Restore existing LiDAR SQL
+        id: restore
         env:
           GH_TOKEN: ${{ github.token }}
           COUNTRY: ${{ matrix.country }}
         run: |
           mkdir -p data prior
           NAME="territorial-dec01-18-$COUNTRY-ATL08_V7"
-          RUN=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.workflow_run.id,.created_at] | @tsv' | sort -k2,2r | head -1 | cut -f1)
-          if [ -n "$RUN" ]; then
-            gh run download "$RUN" --name "$NAME" --dir prior
-            cp "prior/$COUNTRY-ATL08_V7.sqlite" "data/$COUNTRY-ATL08_V7.sqlite"
+          set -euo pipefail
+          ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.created_at,.id] | @tsv' | sort -k1,1r -k2,2nr | sed -n '1s/.*\t//p')
+          if [ -z "$ID" ]; then
+            echo "::error::Existing SQL archive unavailable; no automatic initialization"
+            exit 1
           fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
+          unzip -p prior/archive.zip "$COUNTRY-ATL08_V7.sqlite" > prior/archive.sqlite
+          test -s prior/archive.sqlite
+          mv prior/archive.sqlite "data/$COUNTRY-ATL08_V7.sqlite"
+          echo "Restored artifact ID $ID (legacy recovery; not proof of complete central SQL)"
       - name: Discover native ATL08 V7 and acquire available original observations
+        id: acquire
         env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
           EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
@@ -137,9 +160,10 @@ jobs:
           lidar.run(SimpleNamespace(start="2026-12-01",end=(datetime.now(ZoneInfo("America/Santiago")).date()-timedelta(days=1)).isoformat(),product="ATL08_V7",scope=str(scope),output=f"data/{country}-ATL08_V7.sqlite",mrv_engine="mrv/engine",clip_window=True,originals="lidar-originals"))
           PY
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.restore.outcome == 'success' && steps.acquire.outcome != 'skipped'
         with:
           name: territorial-dec01-18-${{ matrix.country }}-ATL08_V7
           path: data/*.sqlite
           retention-days: 90
           if-no-files-found: warn
+

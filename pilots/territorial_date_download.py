@@ -1,17 +1,17 @@
 """Territorial date-window adapter; preserve the existing numerical engine and SQL schema."""
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-import argparse, json, sqlite3, sys
+import argparse, json, sys
 from pathlib import Path
 from types import SimpleNamespace
-from shapely.geometry import shape
 from shapely.ops import unary_union
 import panama_numeric as engine
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
-from territorial_stock import load_territories
+from central_sql_inventory import inventory, ArchiveError
 
 def territories(country, master_dir):
     """Every territory of the country in the master, whatever their number."""
+    from territorial_stock import load_territories
     found, _ = load_territories(master_dir)
     out = {i: unary_union(t["polygons"]) for i, t in sorted(found.items()) if t["country"] == country}
     if not out:
@@ -28,19 +28,27 @@ def main():
     p.add_argument("--output", required=True)
     p.add_argument("--start", default="2026-12-01")
     p.add_argument("--end", default=datetime.now(ZoneInfo("America/Santiago")).date().isoformat(), help="Exclusive end date")
+    p.add_argument("--inventory-only", action="store_true", help="Read the existing SQL and validate master geometry without any provider access")
+    p.add_argument("--initialize-empty", action="store_true", help="Explicit initial acquisition of a genuinely new archive; never use for resuming")
     a = p.parse_args()
     today = datetime.now(ZoneInfo("America/Santiago")).date()
     if not date.fromisoformat(a.start) < date.fromisoformat(a.end) <= today:
         p.error("Invalid date window: the start must precede the end, and the end cannot be in the future")
     geoms = territories(a.country, a.master_dir)
-    if Path(a.output).exists():
-        with sqlite3.connect(a.output) as db:
-            assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
-            for tid, raw in db.execute("SELECT id,geometry FROM territory"):
-                assert tid in geoms and shape(json.loads(raw)).equals(geoms[tid]), tid
+    path = Path(a.output)
+    if path.exists():
+        try:
+            print("SQL_INVENTORY", json.dumps(inventory(path, a.source, geoms), sort_keys=True), flush=True)
+        except ArchiveError as exc:
+            p.error(str(exc))
+    elif a.inventory_only or not a.initialize_empty:
+        p.error("Existing SQL not found; refusing automatic initialization")
+    if a.inventory_only:
+        return
     print("TERRITORIES", sorted(geoms), flush=True)
     engine.geometry = lambda: geoms
     engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output))
 
 if __name__ == "__main__":
     main()
+
