@@ -1,6 +1,9 @@
 name: Verify central satellite archive (no provider downloads)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/satellite-archive-verify.yml', 'tests/verify_real_satellite_archive.py']
 permissions:
   contents: read
   actions: read
