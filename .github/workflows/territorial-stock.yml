@@ -16,6 +16,11 @@ on:
         description: Keep the published months before the first one
         type: boolean
         default: true
+  schedule:
+    - cron: '15 7 6 * *'  # The month that ended, once its last scenes are published
+  push:
+    branches: [main]
+    paths: ['.github/workflows/territorial-stock.yml']
 permissions:
   contents: write
   actions: write
@@ -36,11 +41,14 @@ jobs:
       - run: python -m pytest -q tests/test_territorial_stock.py
       - name: Calculate from the published masters and the public Sentinel-2 archive
         env:
-          TERRITORY: ${{ inputs.territory }}
+          TERRITORY: ${{ inputs.territory || 'all' }}
           START: ${{ inputs.start }}
           END: ${{ inputs.end }}
-          EXTRA: ${{ inputs.extend && '--extend' || '' }}
+          EXTRA: ${{ (github.event_name != 'workflow_dispatch' || inputs.extend) && '--extend' || '' }}
         run: |
+          # Without dates it recalculates the two previous months and the current one.
+          START="${START:-$(date -u -d "$(date -u +%Y-%m-01) -2 month" +%Y-%m)}"
+          END="${END:-$(date -u +%Y-%m)}"
           read -r -a IDS <<< "$TERRITORY"
           python engine/territorial_stock.py --territory "${IDS[@]}" --start "$START" --end "$END" --out site/territorial-stock $EXTRA
       - name: Publish the series and the website
