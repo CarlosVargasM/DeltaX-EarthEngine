@@ -17,7 +17,7 @@ exe=shutil.which("WindNinja_cli") or shutil.which("windninja_cli")
 if not exe: raise RuntimeError("Official CLI missing")
 helptext=subprocess.run([exe,"--help"],capture_output=True,text=True)
 (out/"cli-help.txt").write_text(helptext.stdout+helptext.stderr)
-h=next(i for i in report["hours"] if i["utc"]=="2025120114")
+h=next(i for i in report["hours"] if i["utc"]==report["date_utc"]+"14")
 def execute(case,mesh,veg,h):
     p=out/case;p.mkdir(exist_ok=True)
     opts=dict(num_threads=2,elevation_file=str(dem.resolve()),
@@ -68,7 +68,7 @@ cases={};stats=[]
 for case,mesh,veg in [("trees_200",200,"trees"),("trees_100",100,"trees"),("trees_50",50,"trees"),("brush_100",100,"brush"),("grass_100",100,"grass")]:
     row,grid=execute(case,mesh,veg,h);stats.append(row);cases[case]=grid
 # Intermodel differences are descriptive, NOT validation: different vertical quantities.
-with rasterio.open(src/"wind_2025120114_UTC.tif") as ds:
+with rasterio.open(src/f"wind_{h['utc']}_UTC.tif") as ds:
     dx=ds.read([1,2],masked=True).filled(np.nan)
     with rasterio.open(dem) as ref:
         if ds.crs!=ref.crs or ds.transform!=ref.transform or ds.shape!=ref.shape:raise RuntimeError("DeltaX grid differs")

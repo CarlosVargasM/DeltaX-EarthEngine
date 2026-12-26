@@ -6,9 +6,11 @@ on:
 permissions:
   contents: read
   actions: read
+# cfd-verify-shards draws every archived state in blocks; this check covers compass, GPS and camera.
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -64,14 +66,6 @@ jobs:
           until curl -fsS http://127.0.0.1:8765/replay.html > /dev/null; do sleep 1; done
           set -o pipefail
           node pilots/test_cfd_ar.cjs http://127.0.0.1:8765/replay.html | tee ar-evidence.log
-      - name: Draw every exact archived state in Chromium
-        if: always() && steps.archive.outcome == 'success'
-        run: |
-          python -m http.server 8766 --bind 127.0.0.1 --directory "$(cat viewer-root.txt)" > replay-http.log 2>&1 &
-          SERVER=$!
-          trap 'kill $SERVER 2>/dev/null || true' EXIT
-          until curl -fsS http://127.0.0.1:8766/replay.html > /dev/null; do sleep 1; done
-          node pilots/test_cfd_all_frames.cjs http://127.0.0.1:8766/replay.html expected-frames.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -81,6 +75,4 @@ jobs:
             expected-frames.txt
             ar-evidence.log
             ar-http.log
-            replay-http.log
-            frame-evidence.jsonl
           if-no-files-found: warn
