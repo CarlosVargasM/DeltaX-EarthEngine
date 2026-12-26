@@ -1,0 +1,1126 @@
+{
+  "schema": "deltax.forest-reference-strata/1",
+  "retrieved_at": "2026-12-26T21:15:31.180426+00:00",
+  "master_sha256": "4ababda66fdf24a30bcc7120ebb757b8d44ec41f825361de0143165f1947de1d",
+  "area_crs": "EPSG:6933",
+  "sources": {
+    "marn": {
+      "source_url": "https://geoserver.ambiente.gob.sv/server/rest/services/Clasificacion_por_ecosistemas_y_tipos_de_cobertura/FeatureServer/156",
+      "reference_year": null,
+      "scale": null,
+      "temporal_scope": "undated_context_only",
+      "queries": {
+        "SV-01": {
+          "status": "available",
+          "feature_count": 585,
+          "feature_sha256": "e30fbc1707594aa73a594c1df299e5d622304497481ae252f03556126e085742"
+        },
+        "SV-02": {
+          "status": "available",
+          "feature_count": 2998,
+          "feature_sha256": "3c1df08b6652412d8aa035d3f2132d51df912eda5e3658b5162f85486bd243f3"
+        },
+        "SV-03": {
+          "status": "available",
+          "feature_count": 676,
+          "feature_sha256": "c78eb016fe4d9bebb0edaa3dbe2081259a4a20f4901e5450ac80c754870be33d"
+        },
+        "SV-04": {
+          "status": "available",
+          "feature_count": 1228,
+          "feature_sha256": "95cf146d7a6a2f1c31f954c6e0060dc15185d014ad585a0409eca9100884bf0b"
+        },
+        "SV-05": {
+          "status": "available",
+          "feature_count": 14565,
+          "feature_sha256": "8c63a8361d09c3cf0e8c7156ac4e809c99c5e797e97d25c4a4a433598e8cb6ec"
+        },
+        "SV-06": {
+          "status": "available",
+          "feature_count": 2202,
+          "feature_sha256": "07b85f1db2ba82b8a50b5603ff85e1b07c12852345bd05f51083069d5c804a07"
+        },
+        "SV-07": {
+          "status": "available",
+          "feature_count": 452,
+          "feature_sha256": "fb93bd98e413fe24be96a69bc0712cbcfd2be6185c393b9fe47db68b85e878a9"
+        },
+        "SV-08": {
+          "status": "available",
+          "feature_count": 4748,
+          "feature_sha256": "425619e6811f8eb4e42b635c23587d1742b9c570e52d4676a53b4933cfbf9c05"
+        },
+        "SV-09": {
+          "status": "available",
+          "feature_count": 313,
+          "feature_sha256": "287ecfd08d9826d821b6cc9c44ec1bdf74e9b3247baf550aedbe8873067f4113"
+        },
+        "SV-10": {
+          "status": "available",
+          "feature_count": 122,
+          "feature_sha256": "e0b16fc172d4451d738ab397fd0ba1222fe99a3df8e3a06238cc982209f61eff"
+        },
+        "SV-11": {
+          "status": "available",
+          "feature_count": 875,
+          "feature_sha256": "e7fc49c018de48f407c6ea3727c4db637ae9bd803ea9f333a807e02688d7918a"
+        },
+        "SV-12": {
+          "status": "available",
+          "feature_count": 51,
+          "feature_sha256": "dfff29c9efe221f9b347fd1ed739f8729d24025003b0cfe61f314f07a08b96e4"
+        },
+        "SV-13": {
+          "status": "available",
+          "feature_count": 22,
+          "feature_sha256": "50793d57e17df14af2ec192ad98b301fcf008e43070d412119033d0755769e94"
+        },
+        "SV-14": {
+          "status": "available",
+          "feature_count": 276,
+          "feature_sha256": "8878a5beeca880df08af8aaca9a13a9421a86defeadadf6c386e637d4bedabf9"
+        },
+        "SV-15": {
+          "status": "available",
+          "feature_count": 232,
+          "feature_sha256": "6f04d34ced7da3a7dcd44a18dedb30e0659b462105a44d5848a46547b76fb786"
+        },
+        "SV-16": {
+          "status": "available",
+          "feature_count": 155,
+          "feature_sha256": "38e63403e171ab650292584a2b3566625ef2ebcb6fca335b280420b1b5eab165"
+        },
+        "SV-17": {
+          "status": "available",
+          "feature_count": 1670,
+          "feature_sha256": "ba2766926de4360d11ec635e5bb9efb866ec347c7a1670dcbf2dfff457b76040"
+        },
+        "SV-18": {
+          "status": "available",
+          "feature_count": 5497,
+          "feature_sha256": "2ca6a904c15505db631de40108daefa125a584fdc3117a86749f7799022b8e4b"
+        },
+        "SV-19": {
+          "status": "available",
+          "feature_count": 212,
+          "feature_sha256": "60c7fa33e7d743b9ac2b0b94bdc4492f9ec2a21c91042bb5eb09b7d895e026a9"
+        },
+        "SV-20": {
+          "status": "available",
+          "feature_count": 735,
+          "feature_sha256": "aac8761949e7b347f1e948d95474cee5d9a8545ea649f3928133b805739de254"
+        },
+        "SV-21": {
+          "status": "available",
+          "feature_count": 292,
+          "feature_sha256": "e0eb7fd51ac33160372df9c0e0b120cfb5181ab89cd7f4bc9c431bdf3b2c9652"
+        },
+        "SV-22": {
+          "status": "available",
+          "feature_count": 16,
+          "feature_sha256": "8bfab524a23044f7ab52e78ce1de0505c4c0b2bf7b861ace8948200cb014bf28"
+        },
+        "SV-23": {
+          "status": "available",
+          "feature_count": 607,
+          "feature_sha256": "557eb1a3f0fc6ec83e5c7a231089ab66e51885fc5804c1610228656f6866c5ec"
+        },
+        "SV-24": {
+          "status": "available",
+          "feature_count": 145,
+          "feature_sha256": "8813a160ceaba4c708d89b7cc7a59fad7f69d8c354ac4653834cf312f14cfd44"
+        },
+        "SV-25": {
+          "status": "available",
+          "feature_count": 149,
+          "feature_sha256": "8fd4a52370e03ffe887ae44cedc492a71c5070f22fd246c20fcc4351381f7065"
+        }
+      }
+    },
+    "panama_2021": {
+      "status": "available",
+      "source_url": "https://sinia.gob.pa/datos/Cobertura_boscosa/CoberturaBoscosaUsoSuelo_2021_25k_SHP.zip",
+      "reference_year": 2021,
+      "scale": "1:25000",
+      "sha256": "27980a29e92d8616d4f60225e80799544b54b3fd4867ae5c3f883feb430185dd",
+      "layer": "CoberturaBoscosaUsoSuelo_2021_25k.shp",
+      "label_field": "Class_name",
+      "fields": [
+        "Id",
+        "Value",
+        "Classvalue",
+        "Class_name",
+        "Red",
+        "Green",
+        "Blue",
+        "Count",
+        "Superficie",
+        "Shape_Leng",
+        "Shape_Area"
+      ],
+      "crs": "EPSG:32617",
+      "failed_alternatives": [
+        "No unique polygon layer",
+        "No public service URL"
+      ]
+    },
+    "gez": {
+      "status": "unavailable",
+      "source_url": "https://gfw2-data.s3.amazonaws.com/climate/carbon_model/fao_ecozones/fao_ecozones_fra_2000_continents_assigned_dissolved_FINAL_20180906.zip",
+      "error": "Unresolved source label field: ['ATTRIBUTE', 'continent', 'emisEcozon', 'area_sqkm', 'GEZ_TERM', 'gainEcozon', 'continNumb', 'gainEcoCon']",
+      "catalog": "https://data.apps.fao.org/map/catalog/static/api/records/2fb209d0-fd34-4e5e-a3d8-a13c241eb61b",
+      "catalog_error": "502 Server Error: Bad Gateway for url: https://data.apps.fao.org/map/catalog/static/api/records/2fb209d0-fd34-4e5e-a3d8-a13c241eb61b"
+    }
+  },
+  "scope": "Mapped reference only; no current field verification, origin or shade inference; no satellite observations acquired. Independent land cover and ecozone marginal areas, not their joint intersection.",
+  "territories": {
+    "SV-01": {
+      "name": "Siglo XXI",
+      "country": "SV",
+      "activity": "Café",
+      "geometry_sha256": "83b45aed9dd2ea58437da58055592bb840409a291ac7104c107ab9a8ab476d80",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 98.22397646142849,
+        "class_area_ha": {
+          "Cultivos anuales": 78.87366063672735,
+          "Cultivos permanentes": 0.4998416184238625,
+          "Bosque de galeria": 0.06029102048963938,
+          "Tejido edificado discontinuo": 7.013407662309058,
+          "Tejido edificado continuo": 1.386266438104336,
+          "Areas de extraccion, minas y canteras": 6.877013091982384e-05,
+          "Pastos cultivados": 8.913281021542812,
+          "Plantacion forestal": 1.4143139375799343,
+          "Bosque latifoliado secundario": 0.05174592907579483,
+          "Cafetal (bajio)": 0.011099427040120312
+        },
+        "classified_ha": 98.22397646142383,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 4.661160346586257e-12,
+        "coverage_pct": 99.99999999999525,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 98.22397646142849,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 98.22397646142849,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-02": {
+      "name": "Delicias del Común",
+      "country": "SV",
+      "activity": "Café",
+      "geometry_sha256": "f825f8412b9c64d6c5d7f98326e88ad595c13909b85152318e8a39c3bc94f62e",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 139.91493788410372,
+        "class_area_ha": {
+          "Cultivos anuales": 105.09137009359526,
+          "Pastos cultivados": 8.034250040246995,
+          "Río (espejo de agua)": 0.010502221148900849,
+          "Bosque de galeria": 0.24697577627555375,
+          "Bosque latifoliado secundario": 0.04645824850219062,
+          "Tejido edificado discontinuo": 10.324348433581099,
+          "Plantacion forestal": 1.254996962863509,
+          "Vegetacion arbustiva y/o herbacea": 1.593792707237677,
+          "Pantano y/o humedales": 0.7272012536703183,
+          "Caña de azucar": 1.6335129317205948
+        },
+        "classified_ha": 128.9634086688421,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 10.951529215261615,
+        "coverage_pct": 92.1727233840227,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 139.91493788410372,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 139.91493788410372,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-03": {
+      "name": "Las Lajas",
+      "country": "SV",
+      "activity": "Café",
+      "geometry_sha256": "29aba11bbfdcd9be2449adfee10c679c45eb6f405b05b0c81d8ceea30a6592c0",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 595.2783214243058,
+        "class_area_ha": {
+          "Caña de azucar": 466.58824098573075,
+          "Cultivos anuales": 114.9839554059579,
+          "Cafetal (bajio)": 1.7723971774202756,
+          "Cafetal (media altura)": 1.1554744579411622,
+          "Bosque latifoliado secundario": 0.40681269645866674,
+          "Tejido edificado discontinuo": 4.588790136931468,
+          "Cultivos permanentes": 2.048474705938034,
+          "Pastos cultivados": 1.0503034526928143,
+          "Formacion rocosa (lavas, farallones, arrecifes, acantilados u otros)": 0.1406230247585474,
+          "Bosque de galeria": 1.2116847753045412,
+          "Bosque latifoliado perennifolio maduro": 0.0234622761282307,
+          "Tejido edificado continuo": 0.9187287786105403,
+          "Vegetacion arbustiva y/o herbacea": 0.38937355043055516
+        },
+        "classified_ha": 595.2783214243035,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 2.2737367544323206e-12,
+        "coverage_pct": 99.99999999999962,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 595.2783214243058,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 595.2783214243058,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-04": {
+      "name": "Los Pinos",
+      "country": "SV",
+      "activity": "Café",
+      "geometry_sha256": "dbd240ccab93111b13006ee8cd52d9bd7682fa70d77ff9f0e294916181629fa7",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 389.758542235367,
+        "class_area_ha": {
+          "Cultivos anuales": 221.42516137264343,
+          "Cafetal (media altura)": 0.8175142130149406,
+          "Formacion rocosa (lavas, farallones, arrecifes, acantilados u otros)": 0.30110220446115826,
+          "Bosque de galeria": 0.13907330947798777,
+          "Bosque latifoliado perennifolio maduro": 0.015541486453283166,
+          "Bosque latifoliado secundario": 0.8860032171433764,
+          "Tejido edificado discontinuo": 1.238545075092253,
+          "Caña de azucar": 155.50737339340066,
+          "Cafetal (bajio)": 1.0973638995689483,
+          "Vegetacion arbustiva y/o herbacea": 3.9756811103260095,
+          "Tejido edificado continuo": 0.4684058763289042,
+          "Cultivos permanentes": 3.886777077446686
+        },
+        "classified_ha": 389.75854223535765,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 9.322320693172514e-12,
+        "coverage_pct": 99.99999999999761,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 389.758542235367,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 389.758542235367,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-05": {
+      "name": "San Carlos Dos",
+      "country": "SV",
+      "activity": "Café, cacao",
+      "geometry_sha256": "aa0e434af7b8e8dc2a372fc91d3f8cf41f967f2a34638a795cd6792c6e996628",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 488.6800544249417,
+        "class_area_ha": {
+          "Cultivos anuales": 309.5869620079008,
+          "Pastos naturales": 11.056643438631445,
+          "Bosque latifoliado perennifolio maduro": 0.0009944992029332937,
+          "Bosque de galeria": 1.6026813851245034,
+          "Bosque latifoliado secundario": 2.090518204789076,
+          "Pastos cultivados": 22.612516540375996,
+          "Vegetacion arbustiva y/o herbacea": 22.153964307061347,
+          "Caña de azucar": 113.24142265075677,
+          "Cafetal (bajio)": 0.017206327092793,
+          "Tejido edificado discontinuo": 4.584494999828623,
+          "Morrales": 0.02322193095503569,
+          "Cultivos permanentes": 1.70921438817378,
+          "Río (espejo de agua)": 0.00021374504057568232
+        },
+        "classified_ha": 488.6800544249337,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 8.01492205937393e-12,
+        "coverage_pct": 99.99999999999835,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 488.6800544249417,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 488.6800544249417,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-06": {
+      "name": "El Grupo de los Orgánicos",
+      "country": "SV",
+      "activity": "Café, cacao",
+      "geometry_sha256": "f97b6ad4f5f8180023d72eab4e97e8ff06b865c751890350b0655faf91efd7d0",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 83.83356462353485,
+        "class_area_ha": {
+          "Caña de azucar": 16.50315151651532,
+          "Cultivos anuales": 59.010642112121204,
+          "Bosque de galeria": 0.40569487241264285,
+          "Bosque latifoliado secundario": 0.6422852428520535,
+          "Cafetal (media altura)": 0.6340315538987874,
+          "Cafetal (bajio)": 0.6365411805820606,
+          "Vegetacion arbustiva y/o herbacea": 5.878859451303049,
+          "Tejido edificado discontinuo": 0.11064702775003389,
+          "Cultivos permanentes": 0.011711666091861334
+        },
+        "classified_ha": 83.83356462352701,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 7.844391802791506e-12,
+        "coverage_pct": 99.99999999999064,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 83.83356462353485,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 83.83356462353485,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-07": {
+      "name": "Mujeres de Usulután",
+      "country": "SV",
+      "activity": "Café, cacao, frutales, hortalizas",
+      "geometry_sha256": "5525992a89c8d2293c50ed23e0a67104495b5793d1cde647aff6e8b2ce1f587d",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 1.0007528665575527,
+        "class_area_ha": {
+          "Cultivos anuales": 0.9995337675680949,
+          "Bosque latifoliado secundario": 0.001219098988621822
+        },
+        "classified_ha": 1.0007528665567167,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 8.359979375427429e-13,
+        "coverage_pct": 99.99999999991647,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 1.0007528665575527,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 1.0007528665575527,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-08": {
+      "name": "Marías 93",
+      "country": "SV",
+      "activity": "Café, maíz, frijol",
+      "geometry_sha256": "5376b9cc75a633a46eee062d96f1cf51b7d0388e515e533d29dbd1d3af4a6a58",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 228.33010829498548,
+        "class_area_ha": {
+          "Cultivos anuales": 109.3010021063741,
+          "Cafetal (bajio)": 0.23155506151980007,
+          "Cafetal (media altura)": 0.6340315538987874,
+          "Tejido edificado discontinuo": 0.020321621425943237,
+          "Bosque latifoliado secundario": 0.28233167625829536,
+          "Vegetacion arbustiva y/o herbacea": 10.853280359285376,
+          "Caña de azucar": 105.16772164763161,
+          "Bosque de galeria": 0.5656948177307439,
+          "Tejido edificado continuo": 0.40238130344075623,
+          "Pastos cultivados": 0.8717881474179187
+        },
+        "classified_ha": 228.33010829498332,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 2.1600499167107046e-12,
+        "coverage_pct": 99.99999999999906,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 228.33010829498548,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 228.33010829498548,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-09": {
+      "name": "La Carranza",
+      "country": "SV",
+      "activity": "Camarón",
+      "geometry_sha256": "af3821590202acc3bb5b98c4d0b61e16246d2048057d6a2ecaf25be8d2a8945e",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 32.27396932846619,
+        "class_area_ha": {
+          "Cultivos anuales": 32.26460171223316,
+          "Bosque latifoliado secundario": 0.009367616233216294
+        },
+        "classified_ha": 32.27396932846637,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 32.27396932846619,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 32.27396932846619,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-10": {
+      "name": "La Salvadoreña",
+      "country": "SV",
+      "activity": "Camarón",
+      "geometry_sha256": "60f78d7800134cf84e5ca9628ee813eca2e7990ab2d404d3c14820f713cdff77",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 70.84484789724769,
+        "class_area_ha": {
+          "Caña de azucar": 32.921881143291415,
+          "Cultivos anuales": 30.590333217688208,
+          "Pastos cultivados": 0.8277261043697598,
+          "Camaroneras y/o salineras": 0.00047735784450414183,
+          "Bosque latifoliado secundario": 0.375629113519482,
+          "Vegetacion arbustiva y/o herbacea": 6.128800960532661
+        },
+        "classified_ha": 70.84484789724603,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 1.6626700016786344e-12,
+        "coverage_pct": 99.99999999999766,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 70.84484789724769,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 70.84484789724769,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-11": {
+      "name": "Las Doce Playas",
+      "country": "SV",
+      "activity": "Camarón",
+      "geometry_sha256": "7c7fde5168d8e1290d457285ec643d807a06ca23a7e9050ac24704766a0261c2",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 60.59162483172724,
+        "class_area_ha": {
+          "Cultivos anuales": 29.356849259494734,
+          "Caña de azucar": 31.18372940597576,
+          "Tejido edificado continuo": 0.0510461662590103
+        },
+        "classified_ha": 60.591624831729504,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 60.59162483172724,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 60.59162483172724,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-12": {
+      "name": "Wilber Mendoza",
+      "country": "SV",
+      "activity": "Camarón",
+      "geometry_sha256": "a72b88d5dfbfca7db4ca89e4a830e20a4879cdccb90f2a2e651296bd0287df78",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 16.771770359558595,
+        "class_area_ha": {
+          "Caña de azucar": 14.367613071842408,
+          "Cultivos anuales": 0.11031033884140083,
+          "Pastos cultivados": 1.708958756333646,
+          "Bosque latifoliado secundario": 0.11396895033244843,
+          "Vegetacion arbustiva y/o herbacea": 0.4709192422089536
+        },
+        "classified_ha": 16.771770359558857,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 16.771770359558595,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 16.771770359558595,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-13": {
+      "name": "El Torno",
+      "country": "SV",
+      "activity": "Camarón",
+      "geometry_sha256": "12808d51d3c58b12180ce58ef8fe2cb74dbbab1ffc50b6c50f71ea9c5e4bd614",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 15.07590959691652,
+        "class_area_ha": {
+          "Caña de azucar": 14.490180567519769,
+          "Vegetacion arbustiva y/o herbacea": 0.5857290293967043
+        },
+        "classified_ha": 15.075909596916473,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 4.796163466380676e-14,
+        "coverage_pct": 99.99999999999967,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 15.07590959691652,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 15.07590959691652,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-14": {
+      "name": "La Maroma",
+      "country": "SV",
+      "activity": "Caña",
+      "geometry_sha256": "3879bebc9d29cd0c239a1aa57cfbf8370f4448e00b562e7912fd3653c9ffdde9",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 81.03765627916775,
+        "class_area_ha": {
+          "Caña de azucar": 72.60313497263687,
+          "Cultivos anuales": 7.995683321950701,
+          "Bosque estacionalmente inundable": 0.010093647446190438,
+          "Bosque latifoliado perennifolio maduro": 0.08001149081619728,
+          "Bosque latifoliado secundario": 0.34873284631822693
+        },
+        "classified_ha": 81.03765627916817,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 81.03765627916775,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 81.03765627916775,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-15": {
+      "name": "El Sunza",
+      "country": "SV",
+      "activity": "Caña, café",
+      "geometry_sha256": "55b451659b527d2e53bbefd61e0a27c3004a4913cc9cc65a9b9840093f46c008",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 455.3828183931849,
+        "class_area_ha": {
+          "Caña de azucar": 436.44099620313773,
+          "Cafetal (bajio)": 0.947587837373528,
+          "Tejido edificado continuo": 2.3317439114513405,
+          "Bosque latifoliado secundario": 0.22228892161230746,
+          "Tejido edificado discontinuo": 1.027564622095226,
+          "Cultivos anuales": 10.666362544373799,
+          "Plantacion forestal": 0.21752374220595522,
+          "Cultivos permanentes": 0.01605814312297717,
+          "Bosque de galeria": 0.004783056814114653,
+          "Vegetacion arbustiva y/o herbacea": 3.507909410998969
+        },
+        "classified_ha": 455.38281839318597,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 455.3828183931849,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 455.3828183931849,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-16": {
+      "name": "Nuevo Modelo de Esperanza",
+      "country": "SV",
+      "activity": "Caña, frijol blanco",
+      "geometry_sha256": "a1c7c35df62f5683df0c0ca1ba72043f3d7694038680345db7e40aa0e394905f",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 35.99656456089349,
+        "class_area_ha": {
+          "Cultivos anuales": 1.5762112525902994,
+          "Caña de azucar": 30.81709413045356,
+          "Cultivos permanentes": 0.2458885687207513,
+          "Plantacion forestal": 2.336238596596336,
+          "Vegetacion arbustiva y/o herbacea": 1.021132012533177
+        },
+        "classified_ha": 35.99656456089413,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 35.99656456089349,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 35.99656456089349,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-17": {
+      "name": "Dios con Nosotros Vainilla",
+      "country": "SV",
+      "activity": "Bosque, maíz",
+      "geometry_sha256": "962fb67ad0c4cdd8d0090fa41eb9d1a9a2fdb99528be23c0fc3a17489f12ad6a",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 24.836358159888217,
+        "class_area_ha": {
+          "Pastos cultivados": 5.956216213810227,
+          "Tejido edificado discontinuo": 0.27913672838177017,
+          "Caña de azucar": 3.6209773834551697,
+          "Cultivos anuales": 13.469053082313158,
+          "Bosque latifoliado secundario": 0.17814044030979947,
+          "Vegetacion arbustiva y/o herbacea": 1.3325409532377184,
+          "Tejido edificado continuo": 0.0002622649156100361,
+          "Bosque de galeria": 3.109345993509132e-05
+        },
+        "classified_ha": 24.83635815988339,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 4.828137889489881e-12,
+        "coverage_pct": 99.99999999998056,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 24.836358159888217,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 24.836358159888217,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-18": {
+      "name": "Ganaderos de Ciudad Barrios",
+      "country": "SV",
+      "activity": "Ganadería, maíz",
+      "geometry_sha256": "b02d05721e26ba5054fc8dae00b1b1f7ef23c54b20668abf599aad54e77a5e37",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 83.97203003970674,
+        "class_area_ha": {
+          "Cultivos anuales": 50.202621274123665,
+          "Vegetacion arbustiva y/o herbacea": 7.356477275453195,
+          "Bosque latifoliado secundario": 0.09893740458647805,
+          "Caña de azucar": 6.8027452676478335,
+          "Bosque de galeria": 0.28333266332897705,
+          "Pastos naturales": 3.9128686218012794,
+          "Tejido edificado discontinuo": 0.865181536171774,
+          "Pastos cultivados": 12.724388111723824,
+          "Morrales": 0.02322193095503569,
+          "Cultivos permanentes": 1.7022559539192756
+        },
+        "classified_ha": 83.97203003971134,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 83.97203003970674,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 83.97203003970674,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-19": {
+      "name": "El Jocotal",
+      "country": "SV",
+      "activity": "Hortalizas, tilapia",
+      "geometry_sha256": "e6dda5afe8b454289c618fe088af891125a01eb5968f482d8c65b298ee363f08",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 31.994217920192163,
+        "class_area_ha": {
+          "Cultivos anuales": 11.413322497751404,
+          "Pastos cultivados": 10.5030795772388,
+          "Tejido edificado continuo": 0.0035223032188320914,
+          "Caña de azucar": 10.074293541983304
+        },
+        "classified_ha": 31.99421792019234,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 31.994217920192163,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 31.994217920192163,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-20": {
+      "name": "Mujeres Guadalupanas",
+      "country": "SV",
+      "activity": "Miel, café",
+      "geometry_sha256": "d2268125038afc526af572a9dc7e8fb2d060754cc1538163e56798f8fc6d1d84",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 5.0274787077107295,
+        "class_area_ha": {
+          "Pastos cultivados": 3.3086595122882763,
+          "Tejido edificado discontinuo": 0.4372923037419055,
+          "Cultivos anuales": 0.8237837995381871,
+          "Bosque latifoliado secundario": 0.00390526711307796,
+          "Pastos naturales": 0.45383782502977904
+        },
+        "classified_ha": 5.027478707711226,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 5.0274787077107295,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 5.0274787077107295,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-21": {
+      "name": "Bosque Salado",
+      "country": "SV",
+      "activity": "Pesca",
+      "geometry_sha256": "6631819de99adb9f7ee9b32e114bdb540af9f3a37003d4b28ed76016c56f2a79",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 25.02278860002338,
+        "class_area_ha": {
+          "Caña de azucar": 13.194503812734608,
+          "Cultivos anuales": 11.825266241494706,
+          "Tejido edificado continuo": 0.0030185457934006933
+        },
+        "classified_ha": 25.022788600022714,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 6.643574579356937e-13,
+        "coverage_pct": 99.99999999999734,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 25.02278860002338,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 25.02278860002338,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-22": {
+      "name": "El Varadero",
+      "country": "SV",
+      "activity": "Pesca",
+      "geometry_sha256": "9f914d6490be493124448b8e50fcc0b8a9769dffc1a80def3d500f7f68213e98",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 1.0041671577151,
+        "class_area_ha": {
+          "Cultivos anuales": 1.0041671577151
+        },
+        "classified_ha": 1.0041671577151,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 1.0041671577151,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 1.0041671577151,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-23": {
+      "name": "Puerto Flor",
+      "country": "SV",
+      "activity": "Pesca",
+      "geometry_sha256": "8f4550f9bf35720853c7ab6fcf0d85c898c768635874a73c0280b4e9654b2a92",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 17.994633661054166,
+        "class_area_ha": {
+          "Vegetacion arbustiva y/o herbacea": 5.105549901165202,
+          "Tejido edificado discontinuo": 0.004138081886633587,
+          "Cultivos anuales": 12.879779320483907,
+          "Bosque latifoliado secundario": 0.003094212233731822,
+          "Tejido edificado continuo": 0.002072145283845018
+        },
+        "classified_ha": 17.99463366105332,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 8.455458555545192e-13,
+        "coverage_pct": 99.99999999999531,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 17.994633661054166,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 17.994633661054166,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-24": {
+      "name": "Los Manunes",
+      "country": "SV",
+      "activity": "Plátano, papaya, caña",
+      "geometry_sha256": "a48c0e89b76646c50a16d156b419612b697b09f7a99d9649dca04348b92b9321",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 8.032019843040127,
+        "class_area_ha": {
+          "Cultivos anuales": 8.032019843040125
+        },
+        "classified_ha": 8.032019843040125,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 1.7763568394002505e-15,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 8.032019843040127,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 8.032019843040127,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "SV-25": {
+      "name": "Mazatepeque",
+      "country": "SV",
+      "activity": "Yuca, pepino, elote",
+      "geometry_sha256": "155d8268c106057b8f1a8e754e6f6ed079e55493a7084deaa61d1ceb1803d6f9",
+      "land_cover_source": "marn",
+      "land_cover": {
+        "area_ha": 0.517621416874293,
+        "class_area_ha": {
+          "Cultivos anuales": 0.517621416874293
+        },
+        "classified_ha": 0.517621416874293,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 0.517621416874293,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.517621416874293,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "PA-BIOMUSEO-01": {
+      "name": "BioMuseo y Parque",
+      "country": "PA",
+      "activity": "Conservación, educación ambiental y divulgación científica",
+      "geometry_sha256": "3f3f25d0dee8a0285e4a2d8018dbbe7bd72acab4b7252b0b2ce23a7a903c6977",
+      "land_cover_source": "panama_2021",
+      "land_cover": {
+        "area_ha": 10.883503530019862,
+        "class_area_ha": {
+          "Área poblada": 10.883503530019858
+        },
+        "classified_ha": 10.883503530019858,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 3.552713678800501e-15,
+        "coverage_pct": 99.99999999999997,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 10.883503530019862,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 10.883503530019862,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "PA-ANCON-01": {
+      "name": "Cerro Ancón",
+      "country": "PA",
+      "activity": null,
+      "geometry_sha256": "8a87a3f44522a3de56c66d21ea9682fb428b6998aeeae63607c21f463c7d595e",
+      "land_cover_source": "panama_2021",
+      "land_cover": {
+        "area_ha": 60.63806059429621,
+        "class_area_ha": {
+          "Infraestructura": 0.23208560978256687,
+          "Bosque latifoliado mixto maduro": 41.93747870752908,
+          "Área poblada": 18.468496276984084
+        },
+        "classified_ha": 60.63806059429573,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 4.831690603168681e-13,
+        "coverage_pct": 99.9999999999992,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 60.63806059429621,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 60.63806059429621,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    },
+    "PA-PNM-01": {
+      "name": "Parque Natural Metropolitano",
+      "country": "PA",
+      "activity": null,
+      "geometry_sha256": "439cbcdfafe1bfcd10628d37cfcdbc24a106a2a766482da623e258492dad3537",
+      "land_cover_source": "panama_2021",
+      "land_cover": {
+        "area_ha": 207.97786396478153,
+        "class_area_ha": {
+          "Infraestructura": 2.647289996063836,
+          "Área poblada": 2.523186485897274,
+          "Bosque latifoliado mixto maduro": 200.7512123087937,
+          "Bosque latifoliado mixto secundario": 1.4304102971087433,
+          "Vegetación herbácea": 0.6257648769412566
+        },
+        "classified_ha": 207.9778639648048,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 0.0,
+        "coverage_pct": 100.0,
+        "status": "reference_available"
+      },
+      "ecological_zone": {
+        "area_ha": 207.97786396478153,
+        "class_area_ha": {},
+        "classified_ha": 0,
+        "ambiguous_ha": 0.0,
+        "unlabelled_ha": 0.0,
+        "uncovered_ha": 207.97786396478153,
+        "coverage_pct": 0.0,
+        "status": "unavailable"
+      }
+    }
+  }
+}

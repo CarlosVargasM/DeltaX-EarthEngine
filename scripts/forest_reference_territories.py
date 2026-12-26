@@ -96,7 +96,7 @@ def read_zip_vectors(path,aois,kind):
     if len(names)!=1: raise ValueError("Unexpected shapefile layer count: "+str(names)[:200])
     with fiona.open("zip://"+str(path)+"!"+names[0]) as src:
         props=src.schema["properties"]; columns={k.lower():k for k in props}
-        priorities=("class_name","clasif","cobertura","clase","class","leyenda","descripcio","descripcion","nombre","landuse","land_use") if kind=="PA" else ("gez_name","gezname","gez_code","gezcode","gez","ecozone","eco_zone","ecozones","name")
+        priorities=("class_name","clasif","cobertura","clase","class","leyenda","descripcio","descripcion","nombre","landuse","land_use") if kind=="PA" else ("gez_term","gez_name","gezname","gez_code","gezcode","gez","ecozone","eco_zone","ecozones","name")
         label=next((columns[k] for k in priorities if k in columns),None)
         if label is None: raise ValueError("Unresolved source label field: "+str(list(props)))
         to_src=Transformer.from_crs(4326,CRS.from_user_input(src.crs),always_xy=True).transform
@@ -147,7 +147,7 @@ def zones_source(aois,tmp):
         result,m=read_zip_vectors(p,aois,"GEZ")
         return result,{"status":"available","source_url":GEZ_WRI,"reference_year":2000,"source":"FAO FRA 2000 ecological zones processed by WRI (2018)","sha256":sha,**e,**m}
     except Exception as exc: return {},{"status":"unavailable","source_url":GEZ_WRI,"error":str(exc)[:400],**e}
-def collect(root,ids=None):
+def collect(root,ids=None,reuse_landcover=None):
     sys.path.insert(0,str(root/"engine"))
     from master_aoi import area_of_interest,geometry_sha256
     from marn_vegetation import polygons,P
@@ -159,6 +159,9 @@ def collect(root,ids=None):
     aois={tid:area_of_interest(tid,root=root)[1] for tid in rows}
     sv={tid:g for tid,g in aois.items() if rows[tid]["country"]=="SV"}
     pa={tid:g for tid,g in aois.items() if rows[tid]["country"]=="PA"}
+    old=json.loads(reuse_landcover.read_text()) if reuse_landcover else None
+    if old and (old.get("schema")!="deltax.forest-reference-strata/1" or old.get("master_sha256")!=hashlib.sha256(master_raw).hexdigest() or any(tid not in old["territories"] or old["territories"][tid]["geometry_sha256"]!=geometry_sha256(tid,master) for tid in rows)):
+        raise ValueError("Cannot reuse land cover from a different canonical master")
     def marn(tid,g):
         step=float(P["marn_window_degrees"]); w,s,e,n=g.bounds
         fs={}
@@ -173,8 +176,8 @@ def collect(root,ids=None):
             return tid,features,evidence
         except Exception as exc: return tid,[],{"status":"unavailable","error":str(exc)[:300]}
     with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(max_workers=6) as pool:
-        tmp=Path(t); p=pool.submit(pa_source,pa,tmp) if pa else None;z=pool.submit(zones_source,aois,tmp)
-        jobs=[pool.submit(marn,tid,g) for tid,g in sv.items()]
+        tmp=Path(t); p=pool.submit(pa_source,pa,tmp) if pa and not old else None;z=pool.submit(zones_source,aois,tmp)
+        jobs=[pool.submit(marn,tid,g) for tid,g in sv.items()] if not old else []
         ss={};se={}
         for j in jobs:
             tid,f,e=j.result();ss[tid]=f;se[tid]=e
@@ -187,16 +190,17 @@ def collect(root,ids=None):
         else:land=[];source=None
         data[tid]={"name":rows[tid]["name"],"country":country,"activity":rows[tid].get("activity"),
                    "geometry_sha256":geometry_sha256(tid,master),"land_cover_source":source,
-                   "land_cover":summarize(g,land),"ecological_zone":summarize(g,zs.get(tid,[]))}
+                   "land_cover":old["territories"][tid]["land_cover"] if old else summarize(g,land),"ecological_zone":summarize(g,zs.get(tid,[]))}
     return {"schema":"deltax.forest-reference-strata/1","retrieved_at":datetime.now(timezone.utc).isoformat(),
         "master_sha256":hashlib.sha256(master_raw).hexdigest(),"area_crs":"EPSG:6933",
-        "sources":{"marn":{"source_url":P["marn_ecosystem_url"],"reference_year":None,"scale":None,"temporal_scope":"undated_context_only","queries":se},
-                   "panama_2021":pe,"gez":ze},
+        "sources":{"marn":old["sources"]["marn"] if old else {"source_url":P["marn_ecosystem_url"],"reference_year":None,"scale":None,"temporal_scope":"undated_context_only","queries":se},
+                   "panama_2021":old["sources"]["panama_2021"] if old else pe,"gez":ze},
+        "landcover_original_retrieved_at":old.get("landcover_original_retrieved_at") or old["retrieved_at"] if old else None,
         "scope":"Mapped reference only; no current field verification, origin or shade inference; no satellite observations acquired. Independent land cover and ecozone marginal areas, not their joint intersection.",
         "territories":data}
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--mrv-root",type=Path,required=True);p.add_argument("--territory",nargs="+");p.add_argument("--out",type=Path,required=True)
-    a=p.parse_args();r=collect(a.mrv_root.resolve(),a.territory);a.out.parent.mkdir(parents=True,exist_ok=True)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--mrv-root",type=Path,required=True);p.add_argument("--territory",nargs="+");p.add_argument("--out",type=Path,required=True);p.add_argument("--reuse-landcover",type=Path)
+    a=p.parse_args();r=collect(a.mrv_root.resolve(),a.territory,a.reuse_landcover);a.out.parent.mkdir(parents=True,exist_ok=True)
     a.out.write_text(json.dumps(r,ensure_ascii=False,indent=2,allow_nan=False)+"\n")
     print(json.dumps({"territories":{k:{"land":v["land_cover"]["coverage_pct"],"gez":v["ecological_zone"]["coverage_pct"]} for k,v in r["territories"].items()},"sources":{k:{x:y for x,y in v.items() if x!="queries"} for k,v in r["sources"].items()}},ensure_ascii=False))
 if __name__=="__main__": main()
