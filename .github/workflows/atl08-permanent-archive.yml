@@ -37,10 +37,12 @@ jobs:
             unzip -o "$country.zip" -d data/lidar/atl08
           done
           python - <<'PY'
-          import sqlite3, pathlib, hashlib, json, os
+          import sqlite3, pathlib, hashlib, json, os, urllib.request
+          master=json.load(urllib.request.urlopen("https://raw.githubusercontent.com/CarlosVargasM/DeltaX-MRV/main/engine/DeltaX-Master-Cooperatives.json",timeout=60))
+          scope={c:sum(r["country"]==c for r in master) for c in ("PA","SV")}
           root=pathlib.Path("data/lidar/atl08")
           manifest={"product":"ATL08_V7","countries":{}}
-          for country,n,expected in [("PA",3,"656cc14df8c1c33410c4ab2869c7a31168ec6f24e522dd4b425bca869c153aa0"),("SV",25,"daf8fd1369d49c00f2f78d7ff972f30545131868fa0f1eb19f8d56bce9dee2bb")]:
+          for country,n,expected in [("PA",scope["PA"],"656cc14df8c1c33410c4ab2869c7a31168ec6f24e522dd4b425bca869c153aa0"),("SV",scope["SV"],"daf8fd1369d49c00f2f78d7ff972f30545131868fa0f1eb19f8d56bce9dee2bb")]:
               p=root/f"{country}-ATL08_V7.sqlite"
               sha=hashlib.sha256(p.read_bytes()).hexdigest()
               if not os.environ.get('RUN_ID'): assert sha==expected
