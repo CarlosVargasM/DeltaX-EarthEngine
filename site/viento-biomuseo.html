@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeltaX | Viento simulado en Biomuseo</title>
+<link rel="stylesheet" href="terminal.css"><link rel="stylesheet" href="viento-biomuseo.css"><script type="module" src="viento-biomuseo.mjs"></script></head>
+<body><header><img src="https://raw.githubusercontent.com/CarlosVargasM/DeltaX-FinancialIntelligence/main/docs/logo-oficial.webp" alt="DeltaX"><b>BIOMUSEO / VIENTO SIMULADO</b><a href="index.html">EARTHENGINE</a></header>
+<div id="scope" role="status">Cargando…</div>
+<main class="wind"><section class="scene"><h2>VIENTO SOBRE EL RELIEVE · MOVIMIENTO 10 VECES MÁS RÁPIDO</h2>
+<div class="controls"><span role="group" aria-label="Altura sobre el suelo" id="heights"></span><button id="play">Pausar</button><button id="closer" aria-label="Acercar">+</button><button id="farther" aria-label="Alejar">−</button><button id="reset">Restablecer vista</button></div>
+<canvas id="view" role="img" aria-label="Relieve de Biomuseo con el viento simulado"></canvas>
+<div id="legend"><span>0</span><i id="bar"></i><span id="top"></span><span id="hint">Arrastre para girar</span></div></section>
+<section class="facts"><h2>VELOCIDAD DENTRO DEL TERRITORIO</h2><div class="scroll"><table><thead><tr><th>Altura</th><th>Media m/s</th><th>Mín.</th><th>Máx.</th><th>Dif. entre mallas</th></tr></thead><tbody id="rows"></tbody></table><div id="notes"></div></div></section></main>
+<footer><a href="viento-biomuseo.json" download>DATOS (JSON)</a><a id="run" target="_blank" rel="noopener">EJECUCIÓN DE ORIGEN</a></footer></body></html>
