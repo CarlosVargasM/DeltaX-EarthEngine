@@ -85,8 +85,9 @@ def geometry(master_dir=None):
 def workload_tag(source, target):
     """Tag Earth Engine requests for attributable EECU monitoring, without another API call."""
     import hashlib, re
-    tag=re.sub(r"[^A-Za-z0-9_-]", "-", f"deltax-ee-{source}-{target}").strip("-_")
-    if len(tag)>64: tag=tag[:51]+"-"+hashlib.sha256(tag.encode()).hexdigest()[:12]
+    # Earth Engine accepts 1 to 63 lowercase letters, digits, dashes and underscores.
+    tag=re.sub(r"[^a-z0-9_-]", "-", f"deltax-ee-{source}-{target}".lower()).strip("-_")
+    if len(tag)>63: tag=tag[:50]+"-"+hashlib.sha256(tag.encode()).hexdigest()[:12]
     ee.data.setWorkloadTag(tag)
 
 
@@ -105,10 +106,24 @@ def native_grid(im,band):
     return crs,tuple(Affine(*proj["transform"]))[:6]
 
 
+# MODIS uses a code of Earth Engine that PROJ does not know: sinusoidal on the sphere of the product.
+LOCAL_CRS={"SR-ORG:6974":"+proj=sinu +lon_0=0 +x_0=0 +y_0=0 +R=6371007.181 +units=m +no_defs"}
+
+
+def to_native(crs):
+    return Transformer.from_crs("EPSG:4326",LOCAL_CRS.get(crs,crs),always_xy=True).transform
+
+
+def request_crs(crs):
+    """Earth Engine receives a code (EPSG:32616, SR-ORG:6974) and a full definition in different fields."""
+    import re
+    return {"crsCode":crs} if re.fullmatch(r"[A-Za-z-]+:\d+",crs) else {"crsWkt":crs}
+
+
 def pixel_bounds(geom,crs,coefficients):
     """Window of a geometry in the native grid: first column and row, and the ones after the last."""
     from shapely.ops import transform
-    gg=transform(Transformer.from_crs("EPSG:4326",crs,always_xy=True).transform,geom)
+    gg=transform(to_native(crs),geom)
     a=~Affine(*coefficients)
     x0,y0,x1,y1=transform(lambda x,y: a*(x,y),gg).bounds
     return math.floor(x0),math.floor(y0),math.ceil(x1),math.ceil(y1)
@@ -146,7 +161,7 @@ def fetch_bands(db,tid,geom,source,asset,im,bands,grid):
     a=Affine(*coefficients)
     gridid=hashlib.sha256(json.dumps([crs,list(a)[:6]]).encode()).hexdigest()
     db.execute("INSERT OR IGNORE INTO grid VALUES(?,?,?)",(gridid,crs,json.dumps(list(a)[:6])))
-    gg=transform(Transformer.from_crs("EPSG:4326",crs,always_xy=True).transform,geom)
+    gg=transform(to_native(crs),geom)
     pix=transform(lambda x,y: (~a)*(x,y),gg)
     x0,y0,x1,y1=pix.bounds
     x0,y0,x1,y1=math.floor(x0),math.floor(y0),math.ceil(x1),math.ceil(y1)
@@ -175,7 +190,7 @@ def fetch_bands(db,tid,geom,source,asset,im,bands,grid):
                 skipped+=1
                 continue
             aa=a*Affine.translation(x,y)
-            arr=ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},**({"crsWkt":crs} if not crs.startswith("EPSG:") else {"crsCode":crs})}})
+            arr=ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},**request_crs(crs)}})
             requests+=1
             for index,band in enumerate(bands):
                 values,masks=arr[f"v{index}"],arr[f"m{index}"]
@@ -235,8 +250,15 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None):
             continue
         groups.setdefault((grid,image_window(metadata.get(band,{}),grid)),[]).append(band)
 
-    def process(tid,group,grid):
+    def process(tid,group,grid,window=None):
         try:
+            if outside_image(geoms[tid],grid,window):
+                for band in group:
+                    db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
+                    db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"done",0,0,None))
+                db.commit()
+                print("OUTSIDE_IMAGE",tid,source,asset,group,flush=True)
+                return
             counts=fetch_bands(db,tid,geoms[tid],source,asset,im,group,grid)
             for band,(e,v) in counts.items():
                 db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"done",e,v,None))
@@ -257,13 +279,7 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None):
     for (grid,window),group in groups.items():
         for tid in geoms:
             todo=[band for band in group if band in pending[tid]]
-            if todo and outside_image(geoms[tid],grid,window):
-                for band in todo:
-                    db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
-                    db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"done",0,0,None))
-                db.commit()
-                print("OUTSIDE_IMAGE",tid,source,asset,todo,flush=True)
-            elif todo: process(tid,todo,grid)
+            if todo: process(tid,todo,grid,window)
     return failed
 
 def run(args):

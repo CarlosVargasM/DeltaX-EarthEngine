@@ -15,7 +15,7 @@ def daily_quota_rejected(error):
 
 
 def tag_check(ee, territory, operation):
-    tag = re.sub(r"[^A-Za-z0-9_-]", "-", f"deltax-ee-s2_l2-check-{operation}-{territory}").strip("-_")
+    tag = re.sub(r"[^a-z0-9_-]", "-", f"deltax-ee-s2_l2-check-{operation}-{territory}".lower()).strip("-_")
     if len(tag) >= 64:
         tag = tag[:50] + "-" + hashlib.sha256(tag.encode()).hexdigest()[:12]
     ee.data.setWorkloadTag(tag)

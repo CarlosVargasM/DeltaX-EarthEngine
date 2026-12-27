@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pilots"))
 import merge_preserved_archive as keep
 import panama_numeric as engine
+from gee_quota import tag_check
 
 WORKFLOWS = ROOT / ".github" / "workflows"
 SOURCE = "s2_l2"
@@ -176,6 +177,34 @@ def test_outside_territory_is_complete_without_any_request(tmp_path):
     assert asked == ["SV-IN"]
     found = {r["territory"]: (r["status"], r["expected"], r["valid"]) for r in inventory(path, SOURCE, geoms)["progress"]}
     assert found == {"SV-IN": ("done", 1, 1), "SV-OUT": ("done", 0, 0)}
+
+
+def test_earth_engine_accepts_the_tag_of_every_request():
+    # The validation of the library itself, without mocks: it rejected the capitals of the territories.
+    try:
+        for source in (s[0] for s in engine.SOURCES):
+            for target in ("catalog", "metadata", "projection", "SV-01", "PA-ANCON-01", "PA-BIOMUSEO-01", "PA-" + "X" * 80):
+                engine.workload_tag(source, target)
+                assert ee.data.getWorkloadTag().startswith("deltax-ee-" + source)
+        for operation, territory in (("pixels", "PA-ANCON-01"), ("catalog", "SV-01"), ("catalog", "X" * 80)):
+            assert ee.data.getWorkloadTag() != tag_check(ee, territory, operation) == ee.data.getWorkloadTag()
+    finally:
+        ee.data.resetWorkloadTag(True)
+
+
+def test_modis_grid_is_located_and_requested_by_its_code():
+    from affine import Affine
+    # Tile h09v07 of 1 km: 10 to 20 degrees north; El Salvador is inside and Panama is south of it.
+    size = 1111950.5196666666 / 1200
+    grid = ("SR-ORG:6974", (size, 0.0, -10007554.677, 0.0, -size, 2223901.039333))
+    window = engine.image_window({"crs": grid[0], "crs_transform": list(grid[1]), "dimensions": [1200, 1200]}, grid)
+    assert not engine.outside_image(box(-88.51, 13.49, -88.49, 13.51), grid, window)
+    assert engine.outside_image(box(-79.56, 8.94, -79.54, 8.96), grid, window)
+    x, y = Affine(*grid[1]) * (0, 1200)
+    assert engine.to_native(grid[0])(0, 10)[1] == pytest.approx(y, abs=1)
+    assert engine.request_crs("SR-ORG:6974") == {"crsCode": "SR-ORG:6974"}
+    assert engine.request_crs("EPSG:32616") == {"crsCode": "EPSG:32616"}
+    assert engine.request_crs('PROJCS["x"]') == {"crsWkt": 'PROJCS["x"]'}
 
 
 def test_images_are_requested_by_identifier(tmp_path):

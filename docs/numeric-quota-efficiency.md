@@ -75,4 +75,9 @@ tag) when an authorized quota is available.
 - Images are requested by identifier, so no request repeats the search in the catalogue.
 - The download runs every day at 11:00 UTC, because the quota is renewed every day; the 27th is left for
   the monthly check. The soil acquisition starts when that check ends.
-- Not yet verified against the provider: these tests do not call Earth Engine.
+- First run with the provider (52125018304): images by identifier and territories outside the image work.
+  It also showed two failures that the offline tests hid. Earth Engine rejects workload tags with
+  capitals, so no pixel request was sent since 2026-12-26 19:01 (Chile), nor by the monthly check. And
+  the MODIS grid, SR-ORG:6974, is unknown to PROJ and was sent as a definition instead of as a code.
+- The tags are now lowercase and a test uses the validation of the library. The MODIS request with its
+  code is still to be confirmed with the provider.
