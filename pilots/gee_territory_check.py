@@ -114,8 +114,20 @@ def default_months(today):
     return [f"{int(last[:4]) - 1}{last[4:]}", last]
 
 
-def merge(folder, out):
-    """One publishable file with the comparison of every territory checked."""
+def months_of(entry):
+    return [c["month"] for c in entry["comparison"]]
+
+
+def missing(path, territories, months):
+    """Territories without a comparison of these months, with the current geometry, in the published file."""
+    done = json.loads(Path(path).read_text(encoding="utf-8"))["territories"] if Path(path).exists() else {}
+    return [t for t in sorted(territories) if t not in done or done[t]["geometry_sha256"] != territories[t]["geometry_sha256"]
+            or months_of(done[t]) != sorted(months)]
+
+
+def merge(folder, out, keep=None):
+    """One publishable file with the comparison of every territory checked. keep: published file whose
+    territories are preserved when they were not checked again and cover the same months."""
     reports = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(folder).rglob("*.json"))]
     reports = sorted((r for r in reports if "comparison" in r), key=lambda r: r["territory"])
     if not reports:
@@ -124,6 +136,10 @@ def merge(folder, out):
               "checked_at": datetime.now(timezone.utc).date().isoformat(),
               "territories": {r["territory"]: {"geometry_sha256": r["geometry_sha256"], "clusters": len({c["cluster"] for c in r["clusters"]}),
                                                "comparison": r["comparison"]} for r in reports}}
+    if keep and Path(keep).exists():
+        months = months_of(reports[0])
+        old = json.loads(Path(keep).read_text(encoding="utf-8"))["territories"]
+        result["territories"] = dict(sorted({**{t: e for t, e in old.items() if months_of(e) == months}, **result["territories"]}.items()))
     Path(out).write_text(json.dumps(result, indent=1, allow_nan=False) + "\n", encoding="utf-8")
     return result
 
@@ -133,6 +149,8 @@ def main():
     parser.add_argument("--territory", help="Identifier of the master")
     parser.add_argument("--months", nargs="+", help="YYYY-MM; by default the last complete month and the same one a year earlier")
     parser.add_argument("--list", action="store_true", help="Print the identifiers of the master as JSON")
+    parser.add_argument("--missing", help="With --list, only those without a current comparison in this published file")
+    parser.add_argument("--keep", help="With --merge, published file whose other territories are preserved")
     parser.add_argument("--merge", help="Folder with reports to join into the file --out")
     parser.add_argument("--master-dir")
     parser.add_argument("--published", default=str(Path(__file__).resolve().parents[1] / "site/territorial-stock"))
@@ -140,13 +158,14 @@ def main():
     parser.add_argument("--out", default="gee-territory-check")
     args = parser.parse_args()
     if args.merge:
-        found = merge(args.merge, args.out)["territories"]
+        found = merge(args.merge, args.out, args.keep)["territories"]
         rows = [c for t in found.values() for c in t["comparison"] if c["difference_pct"] is not None]
         print(f"{len(found)} territories, {len(rows)} comparisons, largest difference {max((abs(c['difference_pct']) for c in rows), default=0)} %")
         return
     territories, source = load_territories(args.master_dir)
     if args.list:
-        print(json.dumps(sorted(territories)))
+        months = args.months or default_months(datetime.now(timezone.utc).date())
+        print(json.dumps(missing(args.missing, territories, months) if args.missing else sorted(territories)))
         return
     if args.territory not in territories:
         parser.error("Not in the master: " + args.territory)

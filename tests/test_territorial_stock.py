@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 import numpy as np
+import pytest
 from shapely.geometry import box, mapping
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
@@ -150,3 +151,33 @@ class AnnualTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_momentary_refusal_is_tried_again_and_a_missing_file_is_not(monkeypatch):
+    import io
+    from urllib.error import HTTPError
+
+    import territorial_stock as module
+    calls = []
+
+    def answer(codes):
+        calls.clear()
+
+        def urlopen(request, timeout):
+            calls.append(1)
+            code = codes[len(calls) - 1]
+            if code != 200:
+                raise HTTPError(request.full_url, code, "refused", {}, None)
+            return io.BytesIO(b"master")
+        monkeypatch.setattr(module, "urlopen", urlopen)
+
+    answer([503, 503, 200])
+    assert module.fetch("https://example.org/a", waits=(0, 0, 0)) == b"master" and len(calls) == 3
+    answer([404])
+    with pytest.raises(HTTPError):
+        module.fetch("https://example.org/a", waits=(0, 0, 0))
+    assert len(calls) == 1
+    answer([503] * 4)
+    with pytest.raises(HTTPError):
+        module.fetch("https://example.org/a", waits=(0, 0, 0))
+    assert len(calls) == 4
