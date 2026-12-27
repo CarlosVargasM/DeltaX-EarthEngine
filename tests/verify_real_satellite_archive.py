@@ -33,6 +33,9 @@ async def main():
         assert r.json()["numberMatched"]==2,r.json()
         assert all(not f["assets"] for f in r.json()["features"])
         print("Native Sentinel-2 scene records verified",r.json()["numberMatched"])
+        r=await h.get("/api/satellite/collections")
+        r.raise_for_status()
+        assert {"s2_l2","dem_copernicus"}<={c["source"] for c in r.json()["collections"]},r.json()
         if not os.environ.get("DELTAX_EE_CHIRPS3_RNL_DIR"):
             r=await h.get("/api/satellite/chirps3-rnl",params={"day":"2026-11-01","lat":9,"lon":-79})
             assert r.status_code==503
