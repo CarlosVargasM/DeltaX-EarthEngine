@@ -1,0 +1,9 @@
+test_forward_catalog_only_and_dynamic_master (test_geospatial_source_bridge.TestBridge.test_forward_catalog_only_and_dynamic_master) ... ok
+test_missing_checkout_fails (test_geospatial_source_bridge.TestBridge.test_missing_checkout_fails) ... ok
+test_uses_master_from_mrv (test_geospatial_source_bridge.TestBridge.test_uses_master_from_mrv) ... ok
+test_uses_same_numerical_functions (test_geospatial_source_bridge.TestBridge.test_uses_same_numerical_functions) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.825s
+
+OK

@@ -1,0 +1,13 @@
+{
+  "schema": "deltax-reviewed-mrv-adapters-v1",
+  "mrv_audited_main": "44c33a375427385ad2b4e5c91b867d37a57d4a48",
+  "sha256": {
+    "master_aoi.py": "604ce3716fb881c3723a40b2066031f72dace7e82b1e495e96a520dab0737412",
+    "sentinel_ndvi.py": "a06a394663583104f2c977b710c898a4ecb6a2b051b3f02a1028d73d65b73c4f",
+    "http_range_reader.py": "ade19fdc17d1d0a7999157a7e21264f7d68e1764f83cad99a855f43b50715997",
+    "geospatial_adapters.py": "30522affa4a5ff9efb776ee65a3069141510d92a06b7842ce324175b19342b84",
+    "geospatial_hdf5.py": "114cfe0f834d53157613186e16f3784891be5082cc4d643041b07d0ed2433d1d",
+    "geospatial_sql_preflight.py": "fde4d0389bafca5ea62ea9012c4508f220977c224885bad892ccd4ac193a7960",
+    "geospatial_sources.json": "e2d7b0042e5aebdb69de7df9f3a2363edac4916df6b8d50e8a1200ee0582b3d6"
+  }
+}
