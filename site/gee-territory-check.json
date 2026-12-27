@@ -184,6 +184,30 @@
     }
    ]
   },
+  "SV-05": {
+   "geometry_sha256": "aa0e434af7b8e8dc2a372fc91d3f8cf41f967f2a34638a795cd6792c6e996628",
+   "clusters": 64,
+   "comparison": [
+    {
+     "month": "2025-11",
+     "clusters_calculated": 63,
+     "area_valid_ha": 476.7732,
+     "biomass_t": 16320.041,
+     "biomass_t_ha": 34.2302,
+     "published_biomass_t_ha": 34.2308,
+     "difference_pct": -0.002
+    },
+    {
+     "month": "2026-11",
+     "clusters_calculated": 64,
+     "area_valid_ha": 474.2947,
+     "biomass_t": 18609.623,
+     "biomass_t_ha": 39.2364,
+     "published_biomass_t_ha": 39.2364,
+     "difference_pct": 0.0
+    }
+   ]
+  },
   "SV-06": {
    "geometry_sha256": "f97b6ad4f5f8180023d72eab4e97e8ff06b865c751890350b0655faf91efd7d0",
    "clusters": 14,
@@ -348,6 +372,30 @@
      "biomass_t": 690.789,
      "biomass_t_ha": 41.1866,
      "published_biomass_t_ha": 41.1866,
+     "difference_pct": 0.0
+    }
+   ]
+  },
+  "SV-13": {
+   "geometry_sha256": "12808d51d3c58b12180ce58ef8fe2cb74dbbab1ffc50b6c50f71ea9c5e4bd614",
+   "clusters": 1,
+   "comparison": [
+    {
+     "month": "2025-11",
+     "clusters_calculated": 1,
+     "area_valid_ha": 15.0759,
+     "biomass_t": 728.114,
+     "biomass_t_ha": 48.2964,
+     "published_biomass_t_ha": 48.2964,
+     "difference_pct": 0.0
+    },
+    {
+     "month": "2026-11",
+     "clusters_calculated": 1,
+     "area_valid_ha": 15.0759,
+     "biomass_t": 801.295,
+     "biomass_t_ha": 53.1506,
+     "published_biomass_t_ha": 53.1506,
      "difference_pct": 0.0
     }
    ]
