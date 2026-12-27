@@ -1,0 +1,45 @@
+name: SoilGrids direct OCS territorial numeric acquisition
+on:
+  push:
+    paths:
+      - scripts/soilgrids_ocs_territories.py
+      - tests/test_soilgrids_ocs_territories.py
+      - .github/workflows/soilgrids-ocs-territories.yml
+  workflow_dispatch:
+    inputs:
+      mrv_ref:
+        description: MRV master Git ref
+        default: main
+        required: true
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          ref: ${{ inputs.mrv_ref || '223641cd0a869bc21a270caf6926a99e755bbf4b' }}
+          path: mrv-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy rasterio shapely pyproj
+      - run: python -m unittest discover -s tests -p test_soilgrids_ocs_territories.py -v
+      - run: python scripts/soilgrids_ocs_territories.py --mrv-root mrv-source --out data/soilgrids/ocs-territories.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soilgrids-ocs-territories
+          path: data/soilgrids/ocs-territories.json
+      - run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('data/soilgrids/ocs-territories.json'))
+          print(json.dumps({k:{'status':v['status'],'coverage_pct':v['coverage_pct'],'covered_soil_tC':v['covered_soil_tC'],'territorial_soil_tC':v['territorial_soil_tC']} for k,v in r['territories'].items()}))
+          print(json.dumps({k:{'status':v['status'],'error':v.get('error')} for k,v in r['source_requests'].items()}))
+          if not any(v['status']!='unavailable' for v in r['territories'].values()):
+              raise SystemExit('No numerical results obtained from provider')
+          PY
