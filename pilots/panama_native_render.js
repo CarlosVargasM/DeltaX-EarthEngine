@@ -19,7 +19,7 @@ function initNative(){
 function fitNative(){
  // Fit camera-projected terrain bounds, not the coarse CFD domain's longest side.
  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
- for(const p of V){let x=p[0]-Lx/2,y=p[1]-Ly/2,a=x*Math.cos(yaw)-y*Math.sin(yaw),b=x*Math.sin(yaw)+y*Math.cos(yaw),h=b*Math.sin(pitch)-p[2]*Math.cos(pitch);minX=Math.min(minX,a);maxX=Math.max(maxX,a);minY=Math.min(minY,h);maxY=Math.max(maxY,h)}
+ for(const p of V){let x=p[0]-Lx/2,y=Ly/2-p[1],a=x*Math.cos(yaw)-y*Math.sin(yaw),b=x*Math.sin(yaw)+y*Math.cos(yaw),h=b*Math.sin(pitch)-p[2]*Math.cos(pitch);minX=Math.min(minX,a);maxX=Math.max(maxX,a);minY=Math.min(minY,h);maxY=Math.max(maxY,h)}
  const margins=W<680?{left:18,right:18,top:185,bottom:110}:{left:190,right:175,top:100,bottom:95};
  const availableW=Math.max(W*.58,W-margins.left-margins.right),availableH=Math.max(H*.40,H-margins.top-margins.bottom);
  scale=Math.min(availableW/Math.max(maxX-minX,1),availableH/Math.max(maxY-minY,1))*zoom;

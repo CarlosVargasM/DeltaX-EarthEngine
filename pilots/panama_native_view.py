@@ -27,7 +27,7 @@ def build_view(archived,sources,out,stream=False,frame_source=None):
     replace('function terrain(f){','function visible(p){',Path(__file__).with_name('panama_native_render.js').read_text())
     html=html.replace('scale=Math.min(W*.68,H*.67)/span*zoom;', 'fitNative();')
     html=html.replace('terrain(f);if($("wind")','terrain(f);if($("wind")')
-    html=html.replace('pitch=.63','pitch=.43').replace('yaw=-.58','yaw=-1.05')
+    html=html.replace('pitch=.63','pitch=.43').replace('yaw=.58','yaw=1.05')
     html=html.replace('Agua histórica</label>','Agua WorldCover</label>')
     html=html.replace('const points=p.trail.concat([p]);','const points=p.trail.concat([p]).filter(v=>{const h=nativeHeight(v.x,v.y);return h!==null&&v.z>=h-.2});')
     html=html.replace('const q=project(p.x,p.y,p.z);ctx.globalAlpha=.95','const h=nativeHeight(p.x,p.y);if(h===null||p.z<h-.2)continue;const q=project(p.x,p.y,p.z);ctx.globalAlpha=.95')
