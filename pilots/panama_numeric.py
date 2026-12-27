@@ -90,6 +90,13 @@ def workload_tag(source, target):
     ee.data.setWorkloadTag(tag)
 
 
+QUOTA_EXIT=75  # The daily quota ended: what was stored is valid and the rest is resumed another day
+
+
+def daily_quota(ex):
+    return "daily_eecu_usage_time" in str(ex)
+
+
 def native_grid(im,band):
     """Use the exact legacy projection response, once per pending band and asset."""
     proj=im.select([band]).projection().getInfo()
@@ -169,7 +176,8 @@ def extract_asset(db,geoms,source,asset,im,bands):
     """Reuse successful band records, group only exact-grid pending bands and commit atomically.
 
     An ordinary mixed-band Earth Engine error falls back to independent bands.
-    A daily quota rejection is propagated without another request.
+    A daily quota rejection is propagated without another request; it is not counted as a
+    failure, and carries in other_failures the real ones that came before it.
     """
     done={(tid,band) for tid,band in db.execute(
         "SELECT territory,band FROM progress WHERE source=? AND asset=? AND status='done'",(source,asset))}
@@ -178,7 +186,7 @@ def extract_asset(db,geoms,source,asset,im,bands):
 
     def record_error(tid,band,ex):
         nonlocal failed
-        failed+=1
+        failed+=not daily_quota(ex)
         db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"error",None,None,str(ex)[:2000]))
         db.commit()
         print("ERROR",tid,source,asset,band,str(ex)[:400],flush=True)
@@ -192,7 +200,9 @@ def extract_asset(db,geoms,source,asset,im,bands):
             grid=native_grid(im,band)
         except Exception as ex:
             for tid in targets: record_error(tid,band,ex)
-            if "daily_eecu_usage_time" in str(ex): raise
+            if daily_quota(ex):
+                ex.other_failures=failed
+                raise
             continue
         groups.setdefault(grid,[]).append(band)
 
@@ -205,8 +215,9 @@ def extract_asset(db,geoms,source,asset,im,bands):
             for band,(e,v) in counts.items(): print("DONE",tid,source,asset,band,e,v,flush=True)
         except Exception as ex:
             db.rollback()
-            if "daily_eecu_usage_time" in str(ex):
+            if daily_quota(ex):
                 for band in group: record_error(tid,band,ex)
+                ex.other_failures=failed
                 raise
             if len(group)>1 and isinstance(ex,ee.EEException):
                 print("EE_GROUP_FALLBACK",tid,source,asset,group,str(ex)[:400],flush=True)
@@ -227,7 +238,7 @@ def run(args):
     for k,g in geoms.items():db.execute("INSERT OR IGNORE INTO territory VALUES(?,?)",(k,json.dumps(mapping(g))))
     db.commit()
     allgeom=ee.Geometry(mapping(unary_union(list(geoms.values()))))
-    failed=0
+    failed=0;quota=False
     for source,kind,coll in SOURCES:
         if args.source and source!=args.source:continue
         try:
@@ -259,14 +270,16 @@ def run(args):
                 bands=[b["id"] for b in info["bands"]]
                 failed+=extract_asset(db,geoms,source,asset,im,bands)
         except Exception as ex:
-            failed+=1
+            quota=daily_quota(ex)
+            failed+=getattr(ex,"other_failures",0) if quota else 1
             for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","","error",None,None,str(ex)[:2000]))
             db.commit();print("SOURCE_ERROR",source,str(ex)[:400],flush=True)
-            if "daily_eecu_usage_time" in str(ex): break
+            if quota: break
     print("SQL_INTEGRITY",db.execute("PRAGMA integrity_check").fetchone(),flush=True)
     print("SUMMARY",db.execute("SELECT territory,status,count(*),sum(expected),sum(valid) FROM progress GROUP BY territory,status").fetchall(),flush=True)
     db.close()
     if failed:raise SystemExit(1)
+    if quota:raise SystemExit(QUOTA_EXIT)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01");p.add_argument("--source",choices=[s[0] for s in SOURCES]);p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
 

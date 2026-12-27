@@ -1,6 +1,7 @@
 name: Descarga satelital incremental de los territorios del maestro
 # Cada ejecución continúa donde terminó la anterior. La cuota diaria gratuita de Earth Engine puede
 # detenerla antes del final: lo ya descargado se conserva y basta con volver a ejecutarla otro día.
+# Agotar la cuota no es un error: el trabajo termina con un aviso y los siguientes no la consultan.
 # The project has a daily Earth Engine quota that is renewed at midnight, Pacific time. The three uses
 # are separated so that the check runs first and the resumable acquisitions take what is left.
 on:
@@ -40,25 +41,47 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 4
+      # One at a time, in this order: the quota goes first to the first sources of the list.
+      # Light products, then high resolution, then hourly and derived ones. Sentinel-5P goes last: on
+      # 2026-12-24 it took 567 of the 842 bands that the quota allowed and gave 133 valid values.
+      max-parallel: 1
       matrix:
-        country: [SV, PA]
-        source: ["era5_land","era5_daily","chirps","gpm","s2_l1","s2_l2","s2_cloud","s1","landsat8","landsat9","dynamic_world","modis_lst","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","smap","s5_co","s5_no2","s5_so2","s5_ch4","s5_o3","s5_hcho","s5_aerosol","s5_aerosol_height","s5_cloud","lights","sea_temp"]
+        source: ["chirps","era5_daily","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","modis_lst","landsat9","landsat8","s2_l2","s1","gpm","smap","lights","sea_temp","era5_land","dynamic_world","s2_cloud","s2_l1","s5_no2","s5_aerosol_height","s5_aerosol","s5_cloud","s5_co","s5_so2","s5_ch4","s5_o3","s5_hcho"]
+        country: [PA, SV]  # Panama first: a 10 m scene takes about 7 requests there and 552 in El Salvador
+    env:
+      QUOTA_MARK: daily-quota-exhausted-${{ github.run_attempt }}
     steps:
+      - name: Skip when another source already exhausted the daily quota
+        id: quota
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FOUND=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$QUOTA_MARK" --jq .total_count) || FOUND=0
+          if [ "$FOUND" != 0 ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Pending: the daily Earth Engine quota was already exhausted in this run"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.quota.outputs.available == 'true'
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
+        if: steps.quota.outputs.available == 'true'
         with:
           repository: CarlosVargasM/DeltaX-MRV
           path: mrv
           persist-credentials: false
       - uses: actions/setup-python@v5
+        if: steps.quota.outputs.available == 'true'
         with:
           python-version: '3.12'
       - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
+        if: steps.quota.outputs.available == 'true'
       - name: Restore existing numeric SQL without altering archived originals
         id: restore
+        if: steps.quota.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           COUNTRY: ${{ matrix.country }}
@@ -68,29 +91,32 @@ jobs:
           NAME="territorial-dec01-18-$COUNTRY-$SOURCE"
           set -euo pipefail
           ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.created_at,.id] | @tsv' | sort -k1,1r -k2,2nr | sed -n '1s/.*\t//p')
-          if [ -z "$ID" ]; then
-            echo "::error::Existing SQL archive unavailable; no automatic initialization"
-            exit 1
+          if [ -n "$ID" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
+            unzip -p prior/archive.zip "$COUNTRY-$SOURCE.sqlite" > prior/archive.sqlite
+            test -s prior/archive.sqlite
+            mv prior/archive.sqlite "data/$COUNTRY-$SOURCE.sqlite"
+            echo "Restored artifact ID $ID (legacy recovery; not proof of complete central SQL)"
           fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
-          unzip -p prior/archive.zip "$COUNTRY-$SOURCE.sqlite" > prior/archive.sqlite
-          test -s prior/archive.sqlite
-          mv prior/archive.sqlite "data/$COUNTRY-$SOURCE.sqlite"
-          echo "Restored artifact ID $ID (legacy recovery; not proof of complete central SQL)"
+          # Adds the bands preserved in the repository; fails when neither copy exists.
+          python -u pilots/merge_preserved_archive.py --working "data/$COUNTRY-$SOURCE.sqlite"
       - name: Verify recovered SQL and master before authentication
         id: preflight
+        if: steps.quota.outputs.available == 'true'
         env:
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
           python -u pilots/territorial_date_download.py --inventory-only --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
       - uses: google-github-actions/auth@v3
+        if: steps.quota.outputs.available == 'true'
         with:
           workload_identity_provider: ${{ secrets.GEE_WIF_PROVIDER }}
           service_account: ${{ secrets.GEE_SERVICE_ACCOUNT }}
           project_id: ${{ secrets.GEE_PROJECT_ID }}
       - name: Download missing observations through yesterday in Chile
         id: acquire
+        if: steps.quota.outputs.available == 'true'
         shell: bash
         env:
           START: ${{ inputs.start || '2026-12-01' }}
@@ -100,7 +126,23 @@ jobs:
           SOURCE: ${{ matrix.source }}
         run: |
           END=${LAST:-$(TZ=America/Santiago date +%F)}
-          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" 2>&1 | tee run.log
+          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
+          if [ "${CODE:-0}" = 75 ]; then
+            echo "quota=exhausted" >> "$GITHUB_OUTPUT"
+            echo "$COUNTRY $SOURCE $(date -u +%FT%TZ)" > quota.txt
+            echo "::warning::Daily Earth Engine quota exhausted; what was downloaded is kept and the rest is pending"
+            exit 0
+          fi
+          exit "${CODE:-0}"
+      - name: Tell the remaining sources that the quota is exhausted
+        if: steps.acquire.outputs.quota == 'exhausted'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.QUOTA_MARK }}
+          path: quota.txt
+          overwrite: true
+          retention-days: 7
       - name: Show the cause of a failure
         if: failure()
         run: test ! -f run.log || tail -n 400 run.log | grep -vE '^(DONE|REUSED|TERRITORIES)' | tail -n 6 | cut -c1-600 | sed 's/^/::error::/'

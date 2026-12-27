@@ -6,9 +6,11 @@ on:
       - pilots/central_sql_inventory.py
       - pilots/territorial_date_download.py
       - tests/test_central_sql_inventory.py
-      - .github/workflows/territorial-download-20261201-18.yml
+      - pilots/merge_preserved_archive.py
+      - data/native-archives/**
       - tests/test_numeric_quota_efficiency.py
-      - .github/workflows/numeric-quota-regression.yml
+      - tests/test_download_continuity.py
+      - .github/workflows/*.yml
   push:
     branches: [main]
     paths:
@@ -16,9 +18,11 @@ on:
       - pilots/central_sql_inventory.py
       - pilots/territorial_date_download.py
       - tests/test_central_sql_inventory.py
-      - .github/workflows/territorial-download-20261201-18.yml
+      - pilots/merge_preserved_archive.py
+      - data/native-archives/**
       - tests/test_numeric_quota_efficiency.py
-      - .github/workflows/numeric-quota-regression.yml
+      - tests/test_download_continuity.py
+      - .github/workflows/*.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +34,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine pytest
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine pytest pyyaml
       - name: Compare native samples and SQL keys without calling Earth Engine
-        run: python -m pytest -q tests/test_numeric_quota_efficiency.py tests/test_central_sql_inventory.py
+        run: python -m pytest -q tests/test_numeric_quota_efficiency.py tests/test_central_sql_inventory.py tests/test_download_continuity.py

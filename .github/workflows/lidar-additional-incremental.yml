@@ -2,7 +2,7 @@ name: Additional LiDAR incremental
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ['Descarga satelital incremental - 28 territorios']
+    workflows: ['Descarga satelital incremental de los territorios del maestro']
     types: [completed]
     branches: [main]
   push:

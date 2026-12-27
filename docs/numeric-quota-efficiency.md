@@ -36,6 +36,20 @@ This is **not** a measured EECU reduction. Online acceptance must compare
 identical small scopes with Cloud Monitoring (Used EECUs grouped by workload
 tag) when an authorized quota is available.
 
+## Daily quota in the territorial download
+
+- Sources run one at a time, in the order of the workflow matrix, and Panama
+  before El Salvador. Change the order there to change the priority.
+- When the quota ends the extractor exits with 75: the job keeps what it stored
+  and ends with a warning, and the remaining sources are not requested in that
+  run. Any other failure still ends in error, also when the quota ended later.
+- A green run can therefore be incomplete: its warnings and notices say what is
+  pending. To continue another day start a new run; "Re-run failed jobs" does
+  not repeat sources that only lacked quota.
+- Before the read-only preflight, `pilots/merge_preserved_archive.py` adds the
+  complete bands preserved in `data/native-archives` that the last artifact
+  lacks. It never changes a band already done.
+
 ## Remaining work
 
 - Connect the daily workflow to the verified central SQL inventory before

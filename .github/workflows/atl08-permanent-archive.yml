@@ -5,7 +5,7 @@ on:
       - .github/workflows/atl08-permanent-archive.yml
   workflow_dispatch:
   workflow_run:
-    workflows: ['Descarga satelital incremental - 28 territorios']
+    workflows: ['Descarga satelital incremental de los territorios del maestro']
     types: [completed]
     branches: [main]
 permissions:
