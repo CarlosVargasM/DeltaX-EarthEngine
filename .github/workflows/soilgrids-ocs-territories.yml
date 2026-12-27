@@ -1,10 +1,6 @@
 name: SoilGrids direct OCS territorial numeric acquisition
+# Only by hand: the results are already in the repository and a push must not download them again.
 on:
-  push:
-    paths:
-      - scripts/soilgrids_ocs_territories.py
-      - tests/test_soilgrids_ocs_territories.py
-      - .github/workflows/soilgrids-ocs-territories.yml
   workflow_dispatch:
     inputs:
       mrv_ref:
@@ -22,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: CarlosVargasM/DeltaX-MRV
-          ref: ${{ inputs.mrv_ref || '223641cd0a869bc21a270caf6926a99e755bbf4b' }}
+          ref: ${{ inputs.mrv_ref }}
           path: mrv-source
       - uses: actions/setup-python@v5
         with:
