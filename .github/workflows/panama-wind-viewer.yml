@@ -1,0 +1,72 @@
+name: Wind-only view of Biomuseo
+# Reads the evidence kept by panama-cfd-integrated (run 52112381736): the wind meets the 5 % criterion at 10, 30 and 60 m;
+# rain and water velocity do not, so they are not written. The owner approved showing the wind alone on 27-12-2026.
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Run of panama-cfd-integrated with the evidence
+        default: '52112381736'
+        type: string
+  push:
+    branches: [main]
+    paths: [.github/workflows/panama-wind-viewer.yml, pilots/panama_wind_viewer.py]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: panama-wind-viewer
+jobs:
+  view:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: ${{ inputs.source_run || '52112381736' }}
+      TERRITORY: PA-BIOMUSEO-01
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-ClimateIntelligence
+          ref: 58f00f871d88808af1db02d3b87af96586b51d53
+          path: shared-cfd
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          path: mrv
+          sparse-checkout: engine/DeltaX-Master-Geometries.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj shapely plotly
+      - run: python -m unittest tests/test_wind_viewer.py
+      - name: Recover the evidence and the archived relief
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh run download "$SOURCE_RUN" --name "CFD-10m-refinement-$TERRITORY" --dir evidence
+          gh run download 49369615283 --name panama-nov2026-dem_copernicus --dir baseline/dem
+          gh run download 49369615283 --name panama-nov2026-worldcover --dir baseline/worldcover
+      - name: Write the wind that meets the criterion
+        env:
+          PYTHONPATH: ${{ github.workspace }}/shared-cfd/engine/cfd
+        run: |
+          set -o pipefail
+          python pilots/panama_wind_viewer.py --evidence evidence --sources baseline --master mrv/engine/DeltaX-Master-Geometries.json --territory "$TERRITORY" --run "$SOURCE_RUN" --out site/viento-biomuseo.json 2>&1 | tee run.log
+      - name: Show the result
+        if: always()
+        run: tail -n 3 run.log | cut -c1-900 | sed 's/^/::notice::/'
+      - name: Publish the data and the website
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/viento-biomuseo.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Wind of Biomuseo that meets the 5 % criterion"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh workflow run pages.yml --ref main
