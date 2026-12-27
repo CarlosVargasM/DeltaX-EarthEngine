@@ -61,3 +61,18 @@ tag) when an authorized quota is available.
 - Attribute usage across the other repositories sharing the Google Cloud
   project, using Cloud Monitoring. No quota limits, cloud billing settings,
   stored SQL, geometries, or upstream source catalogs are changed here.
+
+## Territories outside the image and daily use of the quota (2026-12-27)
+
+- `filterBounds` selects the images of a whole country, so every territory was requested in every image.
+  In the six Sentinel-2 tiles over El Salvador, 2,000 of 3,309 windows per group of bands (60.4 %)
+  belonged to territories outside the tile. The effect on EECU is not measured: empty windows may cost less.
+- A territory is now skipped only when its native window does not touch the extent that Earth Engine
+  declares for the band (`dimensions`, `origin`, `crs_transform`). Without that proof it is requested as before.
+  It is recorded as `done` with `expected=0` and `valid=0`; there is no native cell to store.
+- Check with the preserved archives: 283 stored territory-bands, 34 outside the image, none of them
+  with a valid value, and 21,520 stored rows that were all empty. The stored rows are not changed.
+- Images are requested by identifier, so no request repeats the search in the catalogue.
+- The download runs every day at 11:00 UTC, because the quota is renewed every day; the 27th is left for
+  the monthly check. The soil acquisition starts when that check ends.
+- Not yet verified against the provider: these tests do not call Earth Engine.

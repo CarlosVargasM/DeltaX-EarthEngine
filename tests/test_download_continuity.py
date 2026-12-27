@@ -129,6 +129,81 @@ def test_end_of_quota_is_distinguished_from_a_failure(tmp_path):
     assert extractor_exit(tmp_path, ee.EEException(quota), earlier=1) == 1
 
 
+class Grid:
+    """10 m grid of 100 x 100 pixels whose image occupies columns and rows 0 to 99."""
+    CRS, A = "EPSG:32616", (10.0, 0.0, 300000.0, 0.0, -10.0, 1500000.0)
+    META = {"id": "red", "crs": CRS, "crs_transform": list(A), "dimensions": [100, 100]}
+
+    @classmethod
+    def at(cls, col, row, size=3):
+        from pyproj import Transformer
+        from shapely.ops import transform
+        x, y = cls.A[2] + 10 * col, cls.A[5] - 10 * row
+        back = Transformer.from_crs(cls.CRS, "EPSG:4326", always_xy=True).transform
+        return transform(back, box(x + 1, y - 10 * size + 1, x + 10 * size - 1, y - 1))
+
+
+def test_territory_is_outside_only_when_no_pixel_touches_it():
+    grid = (Grid.CRS, Grid.A)
+    window = engine.image_window(Grid.META, grid)
+    assert window == (0, 0, 100, 100)
+    for col, row, outside in ((50, 50, False), (-2, 50, False), (99, 99, False), (100, 50, True), (-3, 50, True), (50, 100, True), (50, -3, True)):
+        assert engine.outside_image(Grid.at(col, row), grid, window) is outside, (col, row)
+    assert engine.image_window({**Grid.META, "origin": [40, 0]}, grid) == (40, 0, 140, 100)
+    for unproved in ({}, {**Grid.META, "dimensions": None}, {**Grid.META, "crs": "EPSG:32617"}, {**Grid.META, "crs_transform": [20, 0, 300000, 0, -20, 1500000]}):
+        assert engine.image_window(unproved, grid) is None
+        assert not engine.outside_image(Grid.at(500, 500), grid, None)
+
+
+def test_outside_territory_is_complete_without_any_request(tmp_path):
+    from central_sql_inventory import inventory
+    path, geoms = tmp_path / "x.sqlite", {"SV-IN": Grid.at(50, 50), "SV-OUT": Grid.at(500, 50)}
+    asked = []
+
+    def fetch(db, tid, geom, source, asset, im, bands, grid):
+        asked.append(tid)
+        db.execute("INSERT OR IGNORE INTO grid VALUES('g',?,?)", (grid[0], json.dumps(grid[1])))
+        db.execute("INSERT INTO variable VALUES(?,?,'red','g','uint16')", (source, asset))
+        db.execute("INSERT INTO observation VALUES(?,?,?,'red','g',50,50,7,1)", (tid, source, asset))
+        return {"red": (1, 1)}
+
+    with closing(engine.db_open(path)) as db, mock.patch.object(engine, "workload_tag"), \
+            mock.patch.object(engine, "native_grid", return_value=(Grid.CRS, Grid.A)), mock.patch.object(engine, "fetch_bands", fetch):
+        db.executemany("INSERT INTO territory VALUES(?,?)", [(k, json.dumps(mapping(g))) for k, g in geoms.items()])
+        db.execute("INSERT INTO acquisition VALUES(?,'a','1','C','t','{}')", (SOURCE,))
+        for _ in range(2):
+            assert engine.extract_asset(db, geoms, SOURCE, "a", None, ["red"], {"red": Grid.META}) == 0
+    assert asked == ["SV-IN"]
+    found = {r["territory"]: (r["status"], r["expected"], r["valid"]) for r in inventory(path, SOURCE, geoms)["progress"]}
+    assert found == {"SV-IN": ("done", 1, 1), "SV-OUT": ("done", 0, 0)}
+
+
+def test_images_are_requested_by_identifier(tmp_path):
+    seen, args = [], SimpleNamespace(source="chirps", start="2026-12-01", end="2026-12-03", output=str(tmp_path / "x.sqlite"))
+    with mock.patch.object(engine, "ee") as fake, mock.patch.object(engine, "geometry", lambda: {"PA-X": box(0, 0, 1, 1)}), \
+            mock.patch.object(engine.google.auth, "default", return_value=(mock.Mock(), None)), \
+            mock.patch.object(engine, "extract_asset", lambda db, geoms, source, asset, im, bands, metadata: seen.append((asset, bands, list(metadata))) or 0), \
+            mock.patch.dict(os.environ, {"GEE_PROJECT_ID": "test"}):
+        found = fake.ImageCollection.return_value.filterBounds.return_value.filterDate.return_value.sort.return_value
+        found.size.return_value.getInfo.return_value = 2
+        found.aggregate_array.return_value.getInfo.return_value = ["20261202", "20261201"]
+        fake.Image.side_effect = lambda name: mock.Mock(getInfo=lambda: {"id": name, "bands": [{"id": "precipitation"}]})
+        engine.run(args)
+    assert seen == [(f"UCSB-CHG/CHIRPS/DAILY/{day}", ["precipitation"], ["precipitation"]) for day in ("20261202", "20261201")]
+
+
+@pytest.mark.parametrize("cron,day,expected", [("0 11 * * *", "26", "true"), ("0 11 * * *", "27", "false"), ("", "27", "true")])
+def test_daily_download_leaves_the_27th_to_the_check(tmp_path, cron, day, expected):
+    flow = yaml.safe_load((WORKFLOWS / "territorial-download-20261201-18.yml").read_text(encoding="utf-8"))
+    assert flow[True]["schedule"] == [{"cron": "0 11 * * *"}]
+    fake = tmp_path / "date"
+    fake.write_text(f"#!/bin/sh\necho {day}\n")
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "out"), "CRON": cron}
+    subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", flow["jobs"]["turn"]["steps"][0]["run"]], env=env, check=True)
+    assert (tmp_path / "out").read_text().strip() == "run=" + expected
+
+
 def download_job():
     text = (WORKFLOWS / "territorial-download-20261201-18.yml").read_text(encoding="utf-8")
     return yaml.safe_load(text)["jobs"]["gee"]

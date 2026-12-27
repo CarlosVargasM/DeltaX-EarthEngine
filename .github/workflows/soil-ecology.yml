@@ -1,9 +1,12 @@
 name: Soil and ecology native acquisition
 # The project has a daily Earth Engine quota that is renewed at midnight, Pacific time. The three uses
 # are separated so that the check runs first and the resumable acquisitions take what is left.
+# It waits for the end of the monthly check, not for an hour: GitHub may start a schedule hours late.
 on:
-  schedule:
-    - cron: '30 9 27 * *'
+  workflow_run:
+    workflows: ['Independent Earth Engine check of the master territories']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       territory:
@@ -18,6 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   acquire:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

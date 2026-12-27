@@ -105,6 +105,32 @@ def native_grid(im,band):
     return crs,tuple(Affine(*proj["transform"]))[:6]
 
 
+def pixel_bounds(geom,crs,coefficients):
+    """Window of a geometry in the native grid: first column and row, and the ones after the last."""
+    from shapely.ops import transform
+    gg=transform(Transformer.from_crs("EPSG:4326",crs,always_xy=True).transform,geom)
+    a=~Affine(*coefficients)
+    x0,y0,x1,y1=transform(lambda x,y: a*(x,y),gg).bounds
+    return math.floor(x0),math.floor(y0),math.ceil(x1),math.ceil(y1)
+
+
+def image_window(metadata,grid):
+    """Window that the band occupies in its native grid, or None when the metadata do not prove it."""
+    crs,coefficients=grid
+    size=metadata.get("dimensions")
+    if not size or metadata.get("crs")!=crs or [float(v) for v in metadata.get("crs_transform") or []]!=[float(v) for v in coefficients]:
+        return None
+    x,y=metadata.get("origin") or (0,0)
+    return x,y,x+size[0],y+size[1]
+
+
+def outside_image(geom,grid,window):
+    """True only when no native pixel of the band can touch the geometry."""
+    if window is None: return False
+    x0,y0,x1,y1=pixel_bounds(geom,*grid)
+    return x1<=window[0] or y1<=window[1] or x0>=window[2] or y0>=window[3]
+
+
 def fetch_bands(db,tid,geom,source,asset,im,bands,grid):
     """Fetch same-grid bands together; preserve each native sample, mask, dtype and SQL key.
 
@@ -172,13 +198,16 @@ def fetch_band(db,tid,geom,source,asset,im,band):
     return fetch_bands(db,tid,geom,source,asset,im,[band],native_grid(im,band))[band]
 
 
-def extract_asset(db,geoms,source,asset,im,bands):
+def extract_asset(db,geoms,source,asset,im,bands,metadata=None):
     """Reuse successful band records, group only exact-grid pending bands and commit atomically.
 
     An ordinary mixed-band Earth Engine error falls back to independent bands.
     A daily quota rejection is propagated without another request; it is not counted as a
     failure, and carries in other_failures the real ones that came before it.
+    With the metadata of the bands, a territory outside the image is recorded as done with
+    zero expected cells, without any request: the image has no pixel there.
     """
+    metadata=metadata or {}
     done={(tid,band) for tid,band in db.execute(
         "SELECT territory,band FROM progress WHERE source=? AND asset=? AND status='done'",(source,asset))}
     pending={tid:[band for band in bands if (tid,band) not in done] for tid in geoms}
@@ -204,7 +233,7 @@ def extract_asset(db,geoms,source,asset,im,bands):
                 ex.other_failures=failed
                 raise
             continue
-        groups.setdefault(grid,[]).append(band)
+        groups.setdefault((grid,image_window(metadata.get(band,{}),grid)),[]).append(band)
 
     def process(tid,group,grid):
         try:
@@ -225,10 +254,16 @@ def extract_asset(db,geoms,source,asset,im,bands):
             else:
                 for band in group: record_error(tid,band,ex)
 
-    for grid,group in groups.items():
+    for (grid,window),group in groups.items():
         for tid in geoms:
             todo=[band for band in group if band in pending[tid]]
-            if todo: process(tid,todo,grid)
+            if todo and outside_image(geoms[tid],grid,window):
+                for band in todo:
+                    db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
+                    db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,asset,band,"done",0,0,None))
+                db.commit()
+                print("OUTSIDE_IMAGE",tid,source,asset,todo,flush=True)
+            elif todo: process(tid,todo,grid)
     return failed
 
 def run(args):
@@ -256,7 +291,7 @@ def run(args):
                 c=c.sort("system:time_start",False)
                 n=c.size().getInfo(); ids=c.aggregate_array("system:index").getInfo()
                 if len(ids)!=n or len(set(ids))!=n:raise ValueError("nonunique or missing image indexes")
-                imgs=[ee.Image(c.filter(ee.Filter.eq("system:index",i)).first()) for i in ids]
+                imgs=[ee.Image(f"{coll}/{i}") for i in ids]  # By identifier: no request repeats the catalogue search
             if not imgs:
                 for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","", "no_acquisition",0,0,None))
                 db.commit()
@@ -268,7 +303,7 @@ def run(args):
                 db.execute("INSERT OR IGNORE INTO acquisition VALUES(?,?,?,?,?,?)",(source,asset,str(stamp) if stamp is not None else None,kind,coll,json.dumps(props,default=str)))
                 db.commit()
                 bands=[b["id"] for b in info["bands"]]
-                failed+=extract_asset(db,geoms,source,asset,im,bands)
+                failed+=extract_asset(db,geoms,source,asset,im,bands,{b["id"]:b for b in info["bands"]})
         except Exception as ex:
             quota=daily_quota(ex)
             failed+=getattr(ex,"other_failures",0) if quota else 1
