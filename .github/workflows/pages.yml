@@ -29,6 +29,7 @@ jobs:
       - run: node --check site/app.js && node --check site/terminal.mjs
       - run: node --test site/stock-engine.test.mjs
       - run: node --check site/soil-ecology.mjs
+      - run: node --test site/viento-biomuseo.test.mjs
       - name: Retrieve latest main-branch soil and ecology snapshot
         env:
           GH_TOKEN: ${{ github.token }}
