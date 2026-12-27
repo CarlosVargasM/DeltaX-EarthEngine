@@ -2,6 +2,7 @@ name: Panama CFD integrated three territories
 # One job per territory with the three vertical meshes. The finest mesh of PA-PNM-01 and PA-ANCON-01 needs
 # more memory and time than one runner gives: cfd-recover-missing.yml calculates each mesh in its own job.
 # PA-BIOMUSEO-01 is small, so it is refined two steps further. The 5 % criterion is the same for all.
+# The direct solution of the pressure exhausts the memory of the runner on those meshes; the iterative one uses about 600 MB.
 on:
   workflow_dispatch:
   push:
@@ -43,6 +44,8 @@ jobs:
           for source in worldcover hydro surface_water forest; do
             gh run download 49369615283 --name "panama-nov2026-$source" --dir "baseline/$source"
           done
+      - name: Solve the pressure of the shared engine with the iterative method
+        run: python pilots/use_sparse_pressure.py shared-cfd/engine/cfd
       - name: Execute territorial CFD and render integrated scene
         timeout-minutes: 330
         env:

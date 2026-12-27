@@ -202,13 +202,20 @@ def frame_at(folder,seconds):
         with np.load(path) as f:return abs(float(f['time_s'])-seconds)
     return min(sorted(folder.glob('frame_*.npz')),key=distance)
 
+def keep_compared(folder):
+    """Leave the initial, 15 s and final frames of a mesh already compared: every step of every mesh does not fit on the disk."""
+    frames=sorted(folder.glob('frame_*.npz'))
+    kept={frames[0],frame_at(folder,15.),frames[-1]}
+    for path in frames:
+        if path not in kept:path.unlink()
+
 def summary(report):
     return ', '.join(f"{k} {100*v['relative']:.1f} %" for k,v in report.items())
 
 def run_refinement(root,tid,out,levels=(15.,7.5,3.75)):
     """Halve the vertical spacing until two consecutive meshes agree. At least three meshes are always compared."""
     out.mkdir(parents=True,exist_ok=True)
-    trials=[];previous=None;previous_half=None
+    trials=[];previous=None;previous_half=None;done=None
     for dz in levels:
         cfg,meta,geom,inside,layers=prepare(root,tid,dz)
         dest=out/'vertical_trials'/('dz_'+str(dz))
@@ -231,6 +238,8 @@ def run_refinement(root,tid,out,levels=(15.,7.5,3.75)):
             trial['information_at_15_s']=comparison(previous_half,half)
             print('::notice title=Vertical refinement '+tid+' dz '+str(dz)+' m::30 s: '+summary(trial['comparison_with_previous'])+' | 15 s, information only: '+summary(trial['information_at_15_s']),flush=True)
         trials.append(trial);previous=current;previous_half=half
+        if done is not None:keep_compared(done)
+        done=dest/'runs'/result['run_id']
         (out/'vertical_convergence.json').write_text(json.dumps({'horizontal_m':10,'trials':trials,'status':'in_progress'},indent=2,allow_nan=False))
         if len(trials)>=3 and converged(trial):break
     accepted=converged(trials[-1])
@@ -240,7 +249,9 @@ def run_refinement(root,tid,out,levels=(15.,7.5,3.75)):
             'limitations':'30 s numerical screening at one archived weather hour, not observational or physical validation; no observed vertical rain profile; existing model parameterizations remain'}
     (out/'vertical_convergence.json').write_text(json.dumps(report,indent=2,allow_nan=False))
     print('VERTICAL_CONVERGENCE',json.dumps(report),flush=True)
-    if not accepted:raise RuntimeError('vertical convergence not demonstrated; no accepted viewer published')
+    if not accepted:
+        keep_compared(done)
+        raise RuntimeError('vertical convergence not demonstrated; no accepted viewer published')
     for name in ('runs','registry.sqlite','source_provenance.json','archived_layers.npz'):
         shutil.move(str(dest/name),str(out/name))
     # Use the existing continuous viewer with the full native terrain, not a static image.

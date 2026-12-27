@@ -68,6 +68,14 @@ class RefinementTest(unittest.TestCase):
         self.assertIn("not demonstrated", error)
         self.assertEqual(report["trials"][-1]["information_at_15_s"]["wind_10m"]["relative"], 0)
 
+    def test_only_the_compared_frames_of_an_earlier_mesh_are_kept(self):
+        module, _ = load()
+        with tempfile.TemporaryDirectory() as folder:
+            for i in range(31):
+                np.savez(Path(folder) / f"frame_{i:09d}.npz", time_s=float(i))
+            module.keep_compared(Path(folder))
+            self.assertEqual([f.name for f in sorted(Path(folder).glob("*.npz"))], [f"frame_{i:09d}.npz" for i in (0, 15, 30)])
+
 
 if __name__ == "__main__":
     unittest.main()

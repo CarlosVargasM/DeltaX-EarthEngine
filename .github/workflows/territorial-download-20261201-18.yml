@@ -6,6 +6,7 @@ name: Descarga satelital incremental de los territorios del maestro
 on:
   schedule:
     - cron: '0 11 * * 0'
+    - cron: '0 11 28 * *'  # Only when the 27th was a Sunday: that day the quota is left for the monthly check
   workflow_dispatch:
     inputs:
       start:
@@ -20,7 +21,22 @@ concurrency:
   group: territorial-download-20261201-18
   cancel-in-progress: false
 jobs:
+  turn:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.day.outputs.run }}
+    steps:
+      - id: day
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          RUN=true
+          [ "$CRON" = '0 11 * * 0' ] && [ "$(date -u +%d)" = 27 ] && RUN=false
+          [ "$CRON" = '0 11 28 * *' ] && [ "$(date -u +%u)" != 1 ] && RUN=false
+          echo "run=$RUN" | tee -a "$GITHUB_OUTPUT"
   gee:
+    needs: turn
+    if: needs.turn.outputs.run == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
