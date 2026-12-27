@@ -4,6 +4,10 @@ name: Independent Earth Engine check of the master territories
 on:
   schedule:
     - cron: '30 8 27 * *'
+  # A change of this file only calculates the territories without a comparison of the current months.
+  push:
+    branches: [main]
+    paths: [.github/workflows/gee-territory-check.yml]
   workflow_dispatch:
     inputs:
       territory:
@@ -36,11 +40,13 @@ jobs:
       - id: list
         env:
           TERRITORY: ${{ inputs.territory }}
+          MISSING: ${{ github.event_name == 'push' && '--missing site/gee-territory-check.json' || '' }}
         run: |
-          if [ -n "$TERRITORY" ]; then LIST=$(jq -nc --arg t "$TERRITORY" '[$t]'); else LIST=$(python pilots/gee_territory_check.py --list); fi
+          if [ -n "$TERRITORY" ]; then LIST=$(jq -nc --arg t "$TERRITORY" '[$t]'); else LIST=$(python pilots/gee_territory_check.py --list $MISSING); fi
           echo "territories=$LIST" >> "$GITHUB_OUTPUT"
   check:
     needs: select
+    if: needs.select.outputs.territories != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -84,8 +90,8 @@ jobs:
           path: gee-territory-check/
           if-no-files-found: ignore
   publish:
-    needs: check
-    if: ${{ !cancelled() && !inputs.territory }}
+    needs: [select, check]
+    if: ${{ !cancelled() && !inputs.territory && needs.select.result == 'success' && needs.select.outputs.territories != '[]' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -100,7 +106,7 @@ jobs:
         with:
           pattern: gee-territory-check-*
           path: reports
-      - run: python pilots/gee_territory_check.py --merge reports --out site/gee-territory-check.json
+      - run: python pilots/gee_territory_check.py --merge reports --out site/gee-territory-check.json ${{ github.event_name == 'push' && '--keep site/gee-territory-check.json' || '' }}
       - name: Publish the comparison and the website
         env:
           GH_TOKEN: ${{ github.token }}

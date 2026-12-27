@@ -17,9 +17,12 @@ import hashlib
 import json
 import math
 import os
+import random
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
@@ -36,11 +39,18 @@ CELL_DEGREES = 0.04  # Grouping of parcels to share raster reads; same cell as M
 PIXEL_M = 10
 
 
-def fetch(url, body=None):
+def fetch(url, body=None, waits=(3, 10, 25, 50)):
+    """Read a public address. A momentary refusal of the server is tried again; any other answer is an error."""
     data = None if body is None else json.dumps(body).encode()
     request = Request(url, data=data, headers={"Content-Type": "application/json", "User-Agent": "territorial-stock/1"})
-    with urlopen(request, timeout=90) as response:
-        return response.read()
+    for wait in (*waits, None):
+        try:
+            with urlopen(request, timeout=90) as response:
+                return response.read()
+        except (URLError, TimeoutError, ConnectionError) as error:
+            if wait is None or isinstance(error, HTTPError) and error.code not in (429, 500, 502, 503, 504):
+                raise
+            time.sleep(wait * (1 + random.random()))
 
 
 def read_master(name, folder=None):
