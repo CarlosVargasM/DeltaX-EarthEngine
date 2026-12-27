@@ -1,0 +1,695 @@
+{
+  "version": "deltax-spectral-catalog-v1",
+  "bands": {
+    "B02": 10,
+    "B03": 10,
+    "B04": 10,
+    "B05": 20,
+    "B06": 20,
+    "B07": 20,
+    "B08": 10,
+    "B8A": 20,
+    "B11": 20,
+    "B12": 20
+  },
+  "indices": [
+    {
+      "id": "NDVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B04",
+      "denominator": "B08+B04",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": true,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "EVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04",
+        "B02"
+      ],
+      "resolution_m": 10,
+      "numerator": "2.5*(B08-B04)",
+      "denominator": "B08+6*B04-7.5*B02+1",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": true,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "SAVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "1.5*(B08-B04)",
+      "denominator": "B08+B04+0.5",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": true,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "NDRE",
+      "category": "chlorophyll",
+      "bands": [
+        "B08",
+        "B05"
+      ],
+      "resolution_m": 20,
+      "numerator": "B08-B05",
+      "denominator": "B08+B05",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": true,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": "DeltaX legacy B08/B05 definition; not the B8A variant."
+    },
+    {
+      "id": "NDMI",
+      "category": "vegetation_moisture",
+      "bands": [
+        "B08",
+        "B11"
+      ],
+      "resolution_m": 20,
+      "numerator": "B08-B11",
+      "denominator": "B08+B11",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": true,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "NBR",
+      "category": "burn",
+      "bands": [
+        "B08",
+        "B12"
+      ],
+      "resolution_m": 20,
+      "numerator": "B08-B12",
+      "denominator": "B08+B12",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": true,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "GNDVI",
+      "category": "chlorophyll",
+      "bands": [
+        "B08",
+        "B03"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B03",
+      "denominator": "B08+B03",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/gndvi/",
+      "notes": ""
+    },
+    {
+      "id": "BNDVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B02"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B02",
+      "denominator": "B08+B02",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "NGRDI",
+      "category": "vegetation",
+      "bands": [
+        "B03",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "B03-B04",
+      "denominator": "B03+B04",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "VARI",
+      "category": "vegetation",
+      "bands": [
+        "B03",
+        "B04",
+        "B02"
+      ],
+      "resolution_m": 10,
+      "numerator": "B03-B04",
+      "denominator": "B03+B04-B02",
+      "denominator_policy": "nonzero",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "GLI",
+      "category": "vegetation",
+      "bands": [
+        "B03",
+        "B04",
+        "B02"
+      ],
+      "resolution_m": 10,
+      "numerator": "2*B03-B04-B02",
+      "denominator": "2*B03+B04+B02",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "EVI2",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "2.5*(B08-B04)",
+      "denominator": "B08+2.4*B04+1",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://www.ospo.noaa.gov/Products/documents/GVF_ATBD_V4.0.pdf",
+      "notes": "Jiang et al. (2008), NOAA ATBD equation 3.6."
+    },
+    {
+      "id": "OSAVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "1.16*(B08-B04)",
+      "denominator": "B08+B04+0.16",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": "Explicit 1.16-gain variant; do not merge with unscaled variant."
+    },
+    {
+      "id": "MSAVI2",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "2*B08+1-sqrt((2*B08+1)**2-8*(B08-B04))",
+      "denominator": "2",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://lps25.esa.int/lps25-presentations/presentations/1242/_1242.pdf",
+      "notes": ""
+    },
+    {
+      "id": "RDVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B04",
+      "denominator": "sqrt(B08+B04)",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "DVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B04",
+      "denominator": "1",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "SR",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08",
+      "denominator": "B04",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "GCI",
+      "category": "chlorophyll",
+      "bands": [
+        "B08",
+        "B03"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B03",
+      "denominator": "B03",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "CIRE",
+      "category": "chlorophyll",
+      "bands": [
+        "B08",
+        "B05"
+      ],
+      "resolution_m": 20,
+      "numerator": "B08-B05",
+      "denominator": "B05",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": "Explicit B08/B05 variant."
+    },
+    {
+      "id": "MTCI",
+      "category": "chlorophyll",
+      "bands": [
+        "B06",
+        "B05",
+        "B04"
+      ],
+      "resolution_m": 20,
+      "numerator": "B06-B05",
+      "denominator": "B05-B04",
+      "denominator_policy": "nonzero",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "PSRI",
+      "category": "senescence",
+      "bands": [
+        "B04",
+        "B02",
+        "B06"
+      ],
+      "resolution_m": 20,
+      "numerator": "B04-B02",
+      "denominator": "B06",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "SIPI",
+      "category": "pigments",
+      "bands": [
+        "B08",
+        "B02",
+        "B04"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-B02",
+      "denominator": "B08-B04",
+      "denominator_policy": "nonzero",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "ARVI",
+      "category": "vegetation",
+      "bands": [
+        "B08",
+        "B04",
+        "B02"
+      ],
+      "resolution_m": 10,
+      "numerator": "B08-2*B04+B02",
+      "denominator": "B08+2*B04-B02",
+      "denominator_policy": "nonzero",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "MSI",
+      "category": "vegetation_moisture",
+      "bands": [
+        "B11",
+        "B08"
+      ],
+      "resolution_m": 20,
+      "numerator": "B11",
+      "denominator": "B08",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/custom-scripts/sentinel-2/msi/",
+      "notes": ""
+    },
+    {
+      "id": "GVMI",
+      "category": "vegetation_moisture",
+      "bands": [
+        "B08",
+        "B11"
+      ],
+      "resolution_m": 20,
+      "numerator": "B08+0.1-B11-0.02",
+      "denominator": "B08+0.1+B11+0.02",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/indexdb/",
+      "notes": ""
+    },
+    {
+      "id": "NMDI",
+      "category": "vegetation_moisture",
+      "bands": [
+        "B08",
+        "B11",
+        "B12"
+      ],
+      "resolution_m": 20,
+      "numerator": "B08-(B11-B12)",
+      "denominator": "B08+(B11-B12)",
+      "denominator_policy": "nonzero",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "NBR2",
+      "category": "burn",
+      "bands": [
+        "B11",
+        "B12"
+      ],
+      "resolution_m": 20,
+      "numerator": "B11-B12",
+      "denominator": "B11+B12",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "BSI",
+      "category": "soil",
+      "bands": [
+        "B11",
+        "B04",
+        "B08",
+        "B02"
+      ],
+      "resolution_m": 20,
+      "numerator": "B11+B04-B08-B02",
+      "denominator": "B11+B04+B08+B02",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "NDWI",
+      "category": "surface_water",
+      "bands": [
+        "B03",
+        "B08"
+      ],
+      "resolution_m": 10,
+      "numerator": "B03-B08",
+      "denominator": "B03+B08",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5,
+        6
+      ],
+      "core": false,
+      "reference": "https://custom-scripts.sentinel-hub.com/sentinel-2/ndwi/",
+      "notes": "McFeeters; water included rather than the vegetation-only mask."
+    },
+    {
+      "id": "MNDWI",
+      "category": "surface_water",
+      "bands": [
+        "B03",
+        "B11"
+      ],
+      "resolution_m": 20,
+      "numerator": "B03-B11",
+      "denominator": "B03+B11",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5,
+        6
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "AWEISH",
+      "category": "surface_water",
+      "bands": [
+        "B02",
+        "B03",
+        "B08",
+        "B11",
+        "B12"
+      ],
+      "resolution_m": 20,
+      "numerator": "B02+2.5*B03-1.5*(B08+B11)-0.25*B12",
+      "denominator": "1",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5,
+        6
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "AWEINSH",
+      "category": "surface_water",
+      "bands": [
+        "B03",
+        "B11",
+        "B08",
+        "B12"
+      ],
+      "resolution_m": 20,
+      "numerator": "4*(B03-B11)-(0.25*B08+2.75*B12)",
+      "denominator": "1",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5,
+        6
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": ""
+    },
+    {
+      "id": "NDSI_SNOW",
+      "category": "snow",
+      "bands": [
+        "B03",
+        "B11"
+      ],
+      "resolution_m": 20,
+      "numerator": "B03-B11",
+      "denominator": "B03+B11",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5,
+        6,
+        11
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": "Snow mask includes SCL 11; same arithmetic as MNDWI, different domain. Explicit snow naming avoids salinity-index ambiguity."
+    },
+    {
+      "id": "NDBI",
+      "category": "built_up",
+      "bands": [
+        "B11",
+        "B08"
+      ],
+      "resolution_m": 20,
+      "numerator": "B11-B08",
+      "denominator": "B11+B08",
+      "denominator_policy": "positive",
+      "scl": [
+        4,
+        5
+      ],
+      "core": false,
+      "reference": "https://github.com/googleearthengine/awesome-ee-spectral-indices",
+      "notes": "Exact sign inverse of NDMI for this same land mask; reuse numeric statistics instead of a second provider request.",
+      "derived_from": {
+        "id": "NDMI",
+        "transform": "negate"
+      }
+    }
+  ],
+  "aliases": {
+    "NDII": "NDMI",
+    "CIgreen": "GCI",
+    "CIrededge": "CIRE",
+    "NDTI": "NBR2"
+  },
+  "notes": "Raw bands and mathematical definitions are not independent observed variables; models such as LAI/fAPAR are not spectral ratios. Extra indices remain candidates, no native publication."
+}
