@@ -94,6 +94,29 @@ def workload_tag(source, target):
 QUOTA_EXIT=75  # The daily quota ended: what was stored is valid and the rest is resumed another day
 
 
+PAUSE_EXIT=76  # Time or disk ran short: what was stored is valid and the rest is resumed another day
+
+
+class Paused(Exception):
+    """The acquisition stops between two complete groups of bands, before the machine is interrupted."""
+
+
+class Limits:
+    """Time and free disk that the acquisition leaves for the final check and the upload of the SQL."""
+    def __init__(self,path,seconds=None,free_gb=None):
+        self.folder=Path(path).resolve().parent
+        self.free_gb=free_gb
+        self.end=None if seconds is None else time.monotonic()+seconds
+
+    def free(self):
+        import shutil
+        return shutil.disk_usage(self.folder).free/1e9
+
+    def check(self):
+        if self.end is not None and time.monotonic()>=self.end: raise Paused("time")
+        if self.free_gb is not None and self.free()<self.free_gb: raise Paused("disk")
+
+
 def daily_quota(ex):
     return "daily_eecu_usage_time" in str(ex)
 
@@ -213,7 +236,7 @@ def fetch_band(db,tid,geom,source,asset,im,band):
     return fetch_bands(db,tid,geom,source,asset,im,[band],native_grid(im,band))[band]
 
 
-def extract_asset(db,geoms,source,asset,im,bands,metadata=None):
+def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None):
     """Reuse successful band records, group only exact-grid pending bands and commit atomically.
 
     An ordinary mixed-band Earth Engine error falls back to independent bands.
@@ -279,7 +302,13 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None):
     for (grid,window),group in groups.items():
         for tid in geoms:
             todo=[band for band in group if band in pending[tid]]
-            if todo: process(tid,todo,grid,window)
+            if not todo: continue
+            if limits is not None:
+                try: limits.check()
+                except Paused as ex:
+                    ex.other_failures=failed
+                    raise
+            process(tid,todo,grid,window)
     return failed
 
 def run(args):
@@ -289,7 +318,9 @@ def run(args):
     for k,g in geoms.items():db.execute("INSERT OR IGNORE INTO territory VALUES(?,?)",(k,json.dumps(mapping(g))))
     db.commit()
     allgeom=ee.Geometry(mapping(unary_union(list(geoms.values()))))
-    failed=0;quota=False
+    failed=0;quota=False;paused=None
+    limits=Limits(args.output,getattr(args,"max_seconds",None),getattr(args,"min_free_gb",None))
+    print("DISK_FREE_GB",round(limits.free(),1),flush=True)
     for source,kind,coll in SOURCES:
         if args.source and source!=args.source:continue
         try:
@@ -312,6 +343,7 @@ def run(args):
                 for tid in geoms:db.execute("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",(tid,source,"","", "no_acquisition",0,0,None))
                 db.commit()
             for im in imgs:
+                limits.check()
                 workload_tag(source,"metadata")
                 info=im.getInfo(); props=info.get("properties",{})
                 asset=info.get("id") or props.get("system:index") or coll
@@ -319,7 +351,11 @@ def run(args):
                 db.execute("INSERT OR IGNORE INTO acquisition VALUES(?,?,?,?,?,?)",(source,asset,str(stamp) if stamp is not None else None,kind,coll,json.dumps(props,default=str)))
                 db.commit()
                 bands=[b["id"] for b in info["bands"]]
-                failed+=extract_asset(db,geoms,source,asset,im,bands,{b["id"]:b for b in info["bands"]})
+                failed+=extract_asset(db,geoms,source,asset,im,bands,{b["id"]:b for b in info["bands"]},limits)
+        except Paused as ex:
+            failed+=getattr(ex,"other_failures",0);paused=str(ex)
+            print("PAUSED",source,paused,"free_gb",round(limits.free(),1),"sql_gb",round(Path(args.output).stat().st_size/1e9,2),flush=True)
+            break
         except Exception as ex:
             quota=daily_quota(ex)
             failed+=getattr(ex,"other_failures",0) if quota else 1
@@ -331,6 +367,7 @@ def run(args):
     db.close()
     if failed:raise SystemExit(1)
     if quota:raise SystemExit(QUOTA_EXIT)
+    if paused:raise SystemExit(PAUSE_EXIT)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--start",default="2026-11-01");p.add_argument("--end",default="2026-12-01");p.add_argument("--source",choices=[s[0] for s in SOURCES]);p.add_argument("--output",default="panama.sqlite");run(p.parse_args())
 

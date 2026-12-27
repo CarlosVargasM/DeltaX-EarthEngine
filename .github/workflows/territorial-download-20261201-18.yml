@@ -117,6 +117,9 @@ jobs:
         if: steps.quota.outputs.available == 'true'
         shell: bash
         env:
+          # GitHub ends a job after 6 hours and then its SQL is not saved: 75 minutes are left to check and upload it.
+          MAX_SECONDS: 17100
+          MIN_FREE_GB: 4
           START: ${{ inputs.start || '2026-12-01' }}
           LAST: ${{ inputs.end }}
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
@@ -124,11 +127,15 @@ jobs:
           SOURCE: ${{ matrix.source }}
         run: |
           END=${LAST:-$(TZ=America/Santiago date +%F)}
-          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
+          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" --max-seconds "$MAX_SECONDS" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
           if [ "${CODE:-0}" = 75 ]; then
             echo "quota=exhausted" >> "$GITHUB_OUTPUT"
             echo "$COUNTRY $SOURCE $(date -u +%FT%TZ)" > quota.txt
             echo "::warning::Daily Earth Engine quota exhausted; what was downloaded is kept and the rest is pending"
+            exit 0
+          fi
+          if [ "${CODE:-0}" = 76 ]; then
+            echo "::warning::$COUNTRY $SOURCE stopped in time ($(sed -n 's/^PAUSED //p' run.log | tail -n 1)); what was downloaded is kept and the rest is pending"
             exit 0
           fi
           exit "${CODE:-0}"

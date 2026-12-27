@@ -30,6 +30,8 @@ def main():
     p.add_argument("--end", default=datetime.now(ZoneInfo("America/Santiago")).date().isoformat(), help="Exclusive end date")
     p.add_argument("--inventory-only", action="store_true", help="Read the existing SQL and validate master geometry without any provider access")
     p.add_argument("--initialize-empty", action="store_true", help="Explicit initial acquisition of a genuinely new archive; never use for resuming")
+    p.add_argument("--max-seconds", type=float, help="Stop between two groups of bands after this time and keep the rest pending")
+    p.add_argument("--min-free-gb", type=float, help="Stop in the same way when the disk has less free space")
     a = p.parse_args()
     today = datetime.now(ZoneInfo("America/Santiago")).date()
     if not date.fromisoformat(a.start) < date.fromisoformat(a.end) <= today:
@@ -47,7 +49,8 @@ def main():
         return
     print("TERRITORIES", sorted(geoms), flush=True)
     engine.geometry = lambda: geoms
-    engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output))
+    engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output,
+                               max_seconds=a.max_seconds, min_free_gb=a.min_free_gb))
 
 if __name__ == "__main__":
     main()

@@ -192,6 +192,75 @@ def test_earth_engine_accepts_the_tag_of_every_request():
         ee.data.resetWorkloadTag(True)
 
 
+def paused_run(tmp_path, stop, error=None):
+    """Run two images of two bands on two grids; the limits stop the run before the given group."""
+    path, asked = tmp_path / "PA-s2_l2.sqlite", []
+    crs, bands = Grid.CRS, [{**Grid.META, "id": b} for b in ("red", "swir")]
+
+    def fetch(db, tid, geom, source, asset, im, group, grid):
+        asked.append((asset, *group))
+        if error and len(asked) == 1:
+            raise ValueError(error)
+        db.execute("INSERT OR IGNORE INTO grid VALUES('g',?,?)", (grid[0], json.dumps(grid[1])))
+        db.execute("INSERT INTO variable VALUES(?,?,?,'g','uint16')", (source, asset, group[0]))
+        db.execute("INSERT INTO observation VALUES(?,?,?,?,'g',50,50,7,1)", (tid, source, asset, group[0]))
+        return {group[0]: (1, 1)}
+
+    def check(self):
+        if stop is not None and len(asked) >= stop:
+            raise engine.Paused("disk")
+
+    grids = {"red": (crs, Grid.A), "swir": (crs, (20.0, 0.0, 300000.0, 0.0, -20.0, 1500000.0))}
+    args = SimpleNamespace(source=SOURCE, start="2026-12-01", end="2026-12-03", output=str(path))
+    with mock.patch.object(engine, "ee") as fake, mock.patch.object(engine, "geometry", lambda: {"PA-X": Grid.at(50, 50)}), \
+            mock.patch.object(engine.google.auth, "default", return_value=(mock.Mock(), None)), \
+            mock.patch.object(engine, "native_grid", lambda im, band: grids[band]), mock.patch.object(engine, "fetch_bands", fetch), \
+            mock.patch.object(engine.Limits, "check", check), mock.patch.dict(os.environ, {"GEE_PROJECT_ID": "test"}):
+        fake.EEException = ee.EEException
+        found = fake.ImageCollection.return_value.filterBounds.return_value.filterDate.return_value.sort.return_value
+        found.size.return_value.getInfo.return_value = 2
+        found.aggregate_array.return_value.getInfo.return_value = ["b", "a"]
+        fake.Image.side_effect = lambda name: mock.Mock(getInfo=lambda: {"id": name, "bands": bands})
+        try:
+            engine.run(args)
+            code = 0
+        except SystemExit as end:
+            code = end.code
+    return path, code, asked
+
+
+def test_paused_download_is_valid_and_continues_where_it_stopped(tmp_path):
+    from central_sql_inventory import inventory
+    path, code, first = paused_run(tmp_path, stop=3)
+    assert (code, len(first)) == (engine.PAUSE_EXIT, 3)
+    report = inventory(path, SOURCE)
+    assert (report["completed_bands"], report["observations"]) == (3, 3)
+    assert {r["status"] for r in report["progress"]} == {"done"}
+    path, code, second = paused_run(tmp_path, stop=None)
+    assert code == 0 and len(second) == 1 and not set(first) & set(second)
+    assert inventory(path, SOURCE)["completed_bands"] == 4
+
+
+def test_pause_does_not_hide_an_earlier_failure(tmp_path):
+    assert paused_run(tmp_path, stop=2, error="broken")[1] == 1
+
+
+def test_limits_measure_time_and_disk(tmp_path):
+    path = tmp_path / "x.sqlite"
+    engine.Limits(path).check()
+    engine.Limits(path, 60, 0).check()
+    with pytest.raises(engine.Paused, match="time"):
+        engine.Limits(path, 0).check()
+    with pytest.raises(engine.Paused, match="disk"):
+        engine.Limits(path, 60, 1e9).check()
+
+
+def test_download_stops_before_the_limit_of_github():
+    job = download_job()
+    seconds = next(s for s in job["steps"] if s.get("id") == "acquire")["env"]["MAX_SECONDS"]
+    assert seconds + 3600 < 60 * job.get("timeout-minutes", 360)
+
+
 def test_modis_grid_is_located_and_requested_by_its_code():
     from affine import Affine
     # Tile h09v07 of 1 km: 10 to 20 degrees north; El Salvador is inside and Panama is south of it.
@@ -211,7 +280,7 @@ def test_images_are_requested_by_identifier(tmp_path):
     seen, args = [], SimpleNamespace(source="chirps", start="2026-12-01", end="2026-12-03", output=str(tmp_path / "x.sqlite"))
     with mock.patch.object(engine, "ee") as fake, mock.patch.object(engine, "geometry", lambda: {"PA-X": box(0, 0, 1, 1)}), \
             mock.patch.object(engine.google.auth, "default", return_value=(mock.Mock(), None)), \
-            mock.patch.object(engine, "extract_asset", lambda db, geoms, source, asset, im, bands, metadata: seen.append((asset, bands, list(metadata))) or 0), \
+            mock.patch.object(engine, "extract_asset", lambda db, geoms, source, asset, im, bands, metadata, limits: seen.append((asset, bands, list(metadata))) or 0), \
             mock.patch.dict(os.environ, {"GEE_PROJECT_ID": "test"}):
         found = fake.ImageCollection.return_value.filterBounds.return_value.filterDate.return_value.sort.return_value
         found.size.return_value.getInfo.return_value = 2
@@ -238,14 +307,14 @@ def download_job():
     return yaml.safe_load(text)["jobs"]["gee"]
 
 
-@pytest.mark.parametrize("code,result,marked", [(0, 0, False), (75, 0, True), (1, 1, False)])
+@pytest.mark.parametrize("code,result,marked", [(0, 0, False), (75, 0, True), (76, 0, False), (1, 1, False)])
 def test_download_step_reports_the_end_of_quota(tmp_path, code, result, marked):
     step = next(s for s in download_job()["steps"] if s.get("id") == "acquire")
     fake = tmp_path / "python"
     fake.write_text(f"#!/bin/sh\necho working\nexit {code}\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "out"),
-           "START": "2026-12-01", "LAST": "", "COUNTRY": "PA", "SOURCE": SOURCE}
+           "MAX_SECONDS": "10", "MIN_FREE_GB": "1", "START": "2026-12-01", "LAST": "", "COUNTRY": "PA", "SOURCE": SOURCE}
     done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert done.returncode == result, done.stderr
     assert ((tmp_path / "out").exists() and "quota=exhausted" in (tmp_path / "out").read_text()) == marked
