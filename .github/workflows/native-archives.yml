@@ -1,0 +1,21 @@
+name: Preserved numerical archives
+# Restores the archives kept in the repository and reads them. No provider access and no quota.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/native-archives.yml', 'archive_api.py', 'restore_numeric_archives.py', 'data/native-archives/**', 'tests/test_native_archives.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install fastapi affine pyproj shapely
+      - run: python -m unittest discover -s tests -p test_native_archives.py -v

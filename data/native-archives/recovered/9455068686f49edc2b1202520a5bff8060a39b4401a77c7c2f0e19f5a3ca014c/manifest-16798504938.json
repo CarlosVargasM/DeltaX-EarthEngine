@@ -1,0 +1,16 @@
+{
+  "artifact": 16798504938,
+  "original_name": "panama-dem_alos.sqlite",
+  "sha256": "9455068686f49edc2b1202520a5bff8060a39b4401a77c7c2f0e19f5a3ca014c",
+  "observations": 20544,
+  "sources": [
+    "dem_alos"
+  ],
+  "territories": [
+    "PA-ANCON-01",
+    "PA-BIOMUSEO-01",
+    "PA-PNM-01"
+  ],
+  "sqlite_bytes": 6082560,
+  "compressed_bytes": 290043
+}

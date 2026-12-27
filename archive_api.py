@@ -1,5 +1,6 @@
 """Private, read-only service for already recovered native Earth Engine SQL data."""
 import json,os,sqlite3,math
+from contextlib import closing
 from pathlib import Path
 from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel
@@ -90,37 +91,51 @@ class SceneSearch(BaseModel):
 def scene_search(req:SceneSearch):
     from datetime import datetime,timezone
     from shapely.geometry import box,Polygon
-    if req.collections!=["sentinel-2-l2a"]:raise HTTPException(400,"Unsupported collection")
+    requested={c.casefold() for c in req.collections}
+    if not requested:raise HTTPException(400,"Specify collections or *")
     try:
         start,end=[datetime.fromisoformat(x.replace("Z","+00:00")).timestamp()*1000 for x in req.datetime.split("/")]
         area=shape(req.intersects) if req.intersects else box(*req.bbox)
         if start>end or not area.is_valid or area.is_empty:raise ValueError()
     except Exception:raise HTTPException(400,"Invalid geographic or temporal scope")
-    configured=os.environ.get("DELTAX_EE_S2_SQL")
-    if not configured or not Path(configured).is_file():raise HTTPException(503,"EarthEngine Sentinel-2 archive is not mounted")
-    db=sqlite3.connect(Path(configured).resolve().as_uri()+"?mode=ro",uri=True)
     out=[]
-    try:
-        territories={k:shape(json.loads(g)) for k,g in db.execute("SELECT id,geometry FROM territory")}
-        selected={k for k,g in territories.items() if g.intersects(area)}
-        for asset,stamp,meta in db.execute("SELECT asset,stamp,metadata FROM acquisition WHERE source='s2_l2'"):
-            if not stamp or not start<=float(stamp)<=end:continue
-            p=json.loads(meta or "{}");fp=p.get("system:footprint")
-            if not fp:continue
-            if fp.get("type")=="LinearRing":fp={"type":"Polygon","coordinates":[fp["coordinates"]]}
-            if not area.intersects(shape(fp)):continue
-            covered=[]
-            for tid,n in db.execute("""SELECT territory,count(*) FROM observation
-            WHERE source='s2_l2' AND asset=? AND valid=1 GROUP BY territory""",(asset,)):
-                if tid in selected and n:covered.append({"territory":tid,"valid_values":n})
-            if not covered:continue
-            props={"datetime":datetime.fromtimestamp(float(stamp)/1000,timezone.utc).isoformat(),
-                   "platform":p.get("SPACECRAFT_NAME"),"eo:cloud_cover":p.get("CLOUDY_PIXEL_PERCENTAGE"),
-                   "archive_source":"DeltaX-EarthEngine","stored_territories":covered,"archive_asset":asset}
-            out.append({"type":"Feature","id":asset,"collection":"sentinel-2-l2a","geometry":fp,"properties":props,"assets":{},"links":[]})
-    except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
-    finally:db.close()
-    return {"type":"FeatureCollection","features":sorted(out,key=lambda x:x["properties"]["datetime"]),"numberMatched":len(out),"links":[],"source":"DeltaX-EarthEngine","scope":"stored acquisitions only; counts refer to archived territories, not to every pixel in the request"}
+    for path in archive_paths():
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
+                territories={k:shape(json.loads(g)) for k,g in db.execute("SELECT id,geometry FROM territory")}
+                selected={k for k,g in territories.items() if g.intersects(area)}
+                for source,asset,stamp,collection,meta in db.execute("SELECT source,asset,stamp,collection,metadata FROM acquisition WHERE CAST(stamp AS REAL) BETWEEN ? AND ?",(start,end)):
+                    names={source.casefold(),str(collection or "").casefold()}
+                    if source=="s2_l2":names.add("sentinel-2-l2a")
+                    if "*" not in requested and not names.intersection(requested):continue
+                    p=json.loads(meta or "{}");fp=p.get("system:footprint")
+                    if fp and fp.get("type")=="LinearRing":fp={"type":"Polygon","coordinates":[fp["coordinates"]]}
+                    if fp and not area.intersects(shape(fp)):continue
+                    covered=[{"territory":tid,"valid_values":n} for tid,n in db.execute("SELECT territory,count(*) FROM observation WHERE source=? AND asset=? AND valid=1 GROUP BY territory",(source,asset)) if tid in selected and n]
+                    if not covered:continue
+                    props={"datetime":datetime.fromtimestamp(float(stamp)/1000,timezone.utc).isoformat(),
+                           "platform":p.get("SPACECRAFT_NAME") or p.get("SPACECRAFT_ID"),"eo:cloud_cover":p.get("CLOUDY_PIXEL_PERCENTAGE",p.get("CLOUD_COVER")),"archive_source":"DeltaX-EarthEngine","stored_territories":covered,"archive_asset":asset,"native_collection":collection,"native_source":source}
+                    out.append({"type":"Feature","id":asset,"collection":"sentinel-2-l2a" if source=="s2_l2" else collection or source,"geometry":fp,"properties":props,"assets":{},"links":[]})
+        except sqlite3.Error as e:raise HTTPException(503,"EarthEngine archive schema unavailable") from e
+    return {"type":"FeatureCollection","features":sorted(out,key=lambda x:x["properties"]["datetime"]),"numberMatched":len(out),"links":[],"source":"DeltaX-EarthEngine","scope":"stored acquisitions only"}
+
+def archive_paths():
+    paths=[]
+    for key in ("DELTAX_EE_S2_SQL","DELTAX_EE_DEM_SQL"):
+        if os.environ.get(key):paths.append(Path(os.environ[key]))
+    if os.environ.get("DELTAX_EE_SQL_DIR"):paths.extend(Path(os.environ["DELTAX_EE_SQL_DIR"]).glob("*.sqlite"))
+    paths.extend((Path(__file__).resolve().parent/"data").glob("*.sqlite"))
+    paths=sorted({p.resolve() for p in paths if p.is_file()})
+    if not paths:raise HTTPException(503,"EarthEngine numeric SQL archives not mounted")
+    return paths
+
+@app.get("/api/satellite/collections")
+def collections():
+    result=set()
+    for path in archive_paths():
+        with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
+            result.update((source,collection or source) for source,collection in db.execute("SELECT DISTINCT source,collection FROM acquisition"))
+    return {"collections":[{"source":s,"collection":c} for s,c in sorted(result)]}
 
 class PowerSolarRequest(BaseModel):
     temporal:str
@@ -155,10 +170,25 @@ def observations(territory:str,source:str,band:str|None=None):
     mounts={"s2_l2":"DELTAX_EE_S2_SQL","dem_copernicus":"DELTAX_EE_DEM_SQL"}
     configured=os.environ.get(mounts.get(source,"")) if source in mounts else None
     # Additional original SQL partitions may be mounted by product in a private archive directory.
+    candidates=[Path(configured)] if configured else []
+    root=os.environ.get("DELTAX_EE_SQL_DIR")
+    if source.replace("_","").isalnum():
+        for directory in ([Path(root)] if root else [])+[Path(__file__).resolve().parent/"data"]:
+            candidates.extend(sorted(directory.glob("*-"+source+".sqlite")))
+    configured=None
+    for candidate in dict.fromkeys(candidates):
+        if not candidate.is_file():continue
+        try:
+            with closing(sqlite3.connect(candidate.resolve().as_uri()+"?mode=ro",uri=True)) as probe:
+                # A partition whose acquisition failed keeps its territories without any observation.
+                if probe.execute("SELECT 1 FROM observation WHERE territory=? AND source=? LIMIT 1",(territory,source)).fetchone():
+                    configured=str(candidate)
+                    break
+        except sqlite3.Error as e:
+            raise HTTPException(503,"EarthEngine archive schema unavailable") from e
     if not configured:
-        root=os.environ.get("DELTAX_EE_SQL_DIR")
-        if root and source.replace("_","").isalnum():configured=str(Path(root)/("panama-"+source+".sqlite"))
-    if not configured or not Path(configured).is_file():raise HTTPException(503,"Requested native SQL archive not mounted")
+        if any(p.is_file() for p in candidates):raise HTTPException(404,"No stored observations of this product for the territory")
+        raise HTTPException(503,"Requested native SQL archive not mounted")
     db=sqlite3.connect(Path(configured).resolve().as_uri()+"?mode=ro",uri=True,check_same_thread=False)
     db.row_factory=sqlite3.Row
     try:
@@ -185,11 +215,31 @@ def observations(territory:str,source:str,band:str|None=None):
 def lidar_observations(territory:str,product:str):
     """Stream original numerical HDF5 records already stored centrally; no network acquisition."""
     from fastapi.responses import StreamingResponse
-    products={"ATL08_V7"}
+    products={"ATL08_V7","ATL03","GEDI02_A","GEDI02_B","GEDI04_A"}
     if product not in products:raise HTTPException(400,"Unsupported native LiDAR product")
     root=os.environ.get("DELTAX_EE_LIDAR_SQL_DIR")
-    path=Path(root)/("panama-native-"+product+".sqlite") if root else None
-    if path is None or not path.is_file():raise HTTPException(503,"Native LiDAR SQL archive not mounted")
+    candidates=[]
+    if root:
+        candidates.extend(sorted(Path(root).glob("*-"+product+".sqlite")))
+    archive_type="atl08" if product=="ATL08_V7" else "additional"
+    pattern="*-"+product+".sqlite" if product=="ATL08_V7" else "*-additional-lidar.sqlite"
+    if root and archive_type=="additional":
+        candidates.extend(sorted(Path(root).glob(pattern)))
+    permanent=Path(__file__).resolve().parent/"data"/"lidar"/archive_type
+    candidates.extend(sorted(permanent.glob(pattern)))
+    path=None
+    for candidate in dict.fromkeys(candidates):
+        if not candidate.is_file():continue
+        try:
+            with closing(sqlite3.connect(candidate.resolve().as_uri()+"?mode=ro",uri=True)) as probe:
+                if probe.execute("SELECT 1 FROM scope WHERE id=?",(territory,)).fetchone():
+                    path=candidate
+                    break
+        except sqlite3.Error as e:
+            raise HTTPException(503,"Native LiDAR archive schema unavailable") from e
+    if path is None:
+        if any(p.is_file() for p in candidates):raise HTTPException(404,"Territory not in native archive")
+        raise HTTPException(503,"Native LiDAR SQL archive not mounted")
     db=sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True,check_same_thread=False)
     db.row_factory=sqlite3.Row
     try:

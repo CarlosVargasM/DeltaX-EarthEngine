@@ -1,0 +1,16 @@
+{
+  "artifact": 16796819565,
+  "original_name": "panama-dem_nasa.sqlite",
+  "sha256": "2394a8901d626f06b4fa5251818a0c0728891072111c293f3c9c568acf429863",
+  "observations": 10275,
+  "sources": [
+    "dem_nasa"
+  ],
+  "territories": [
+    "PA-ANCON-01",
+    "PA-BIOMUSEO-01",
+    "PA-PNM-01"
+  ],
+  "sqlite_bytes": 2924544,
+  "compressed_bytes": 146577
+}

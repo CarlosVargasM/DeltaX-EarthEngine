@@ -1,0 +1,16 @@
+{
+  "artifact": 16797139287,
+  "original_name": "panama-dem_srtm.sqlite",
+  "sha256": "f3cac4dae36e668dce081b7a532f173cb525fcef0aef1aa1da5b77aa172ba132",
+  "observations": 3425,
+  "sources": [
+    "dem_srtm"
+  ],
+  "territories": [
+    "PA-ANCON-01",
+    "PA-BIOMUSEO-01",
+    "PA-PNM-01"
+  ],
+  "sqlite_bytes": 1024000,
+  "compressed_bytes": 58749
+}
