@@ -54,6 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
           FOUND=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$QUOTA_MARK" --jq .total_count) || FOUND=0
           if [ "$FOUND" != 0 ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -117,7 +118,9 @@ jobs:
         if: steps.quota.outputs.available == 'true'
         shell: bash
         env:
-          # GitHub ends a job after 6 hours and then its SQL is not saved: 75 minutes are left to check and upload it.
+          # GitHub ends a job after 6 hours and then its SQL is not saved: 75 minutes are left to check and upload
+          # it. The time counts from the start of the job: restoring and checking a large SQL also takes minutes.
+          JOB_STARTED: ${{ steps.quota.outputs.started }}
           MAX_SECONDS: 17100
           MIN_FREE_GB: 4
           START: ${{ inputs.start || '2026-12-01' }}
@@ -127,7 +130,7 @@ jobs:
           SOURCE: ${{ matrix.source }}
         run: |
           END=${LAST:-$(TZ=America/Santiago date +%F)}
-          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" --max-seconds "$MAX_SECONDS" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
+          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" --until "$((JOB_STARTED + MAX_SECONDS))" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
           if [ "${CODE:-0}" = 75 ]; then
             echo "quota=exhausted" >> "$GITHUB_OUTPUT"
             echo "$COUNTRY $SOURCE $(date -u +%FT%TZ)" > quota.txt

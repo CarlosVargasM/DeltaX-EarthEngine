@@ -256,6 +256,22 @@ def test_limits_measure_time_and_disk(tmp_path):
         engine.Limits(path, 60, 1e9).check()
 
 
+def test_time_limit_counts_from_the_start_of_the_job(tmp_path, monkeypatch):
+    import time
+    import territorial_date_download as download
+    seen, path = [], tmp_path / "x.sqlite"
+    monkeypatch.setattr(download, "territories", lambda country, folder: {"PA-X": box(0, 0, 1, 1)})
+    monkeypatch.setattr(download.engine, "run", lambda args: seen.append(args.max_seconds))
+    monkeypatch.setattr(download.engine, "geometry", None)
+    started = int(time.time()) - 3000  # Restoring and checking the SQL took 50 minutes
+    for extra in ([], ["--until", str(started + 17100)]):
+        monkeypatch.setattr(sys, "argv", ["x", "--country", "PA", "--source", "chirps", "--start", "2026-12-01", "--end", "2026-12-02",
+                                          "--output", str(path), "--initialize-empty", *extra])
+        download.main()
+    assert seen[0] is None and seen[1] == pytest.approx(14100, abs=5)
+    assert download_job()["steps"][0]["id"] == "quota" and "started=" in download_job()["steps"][0]["run"]
+
+
 def test_download_stops_before_the_limit_of_github():
     job = download_job()
     seconds = next(s for s in job["steps"] if s.get("id") == "acquire")["env"]["MAX_SECONDS"]
@@ -312,12 +328,13 @@ def download_job():
 def test_download_step_reports_the_end_of_quota(tmp_path, code, result, marked):
     step = next(s for s in download_job()["steps"] if s.get("id") == "acquire")
     fake = tmp_path / "python"
-    fake.write_text(f"#!/bin/sh\necho working\nexit {code}\n")
+    fake.write_text(f"#!/bin/sh\necho \"$@\" > arguments\necho working\nexit {code}\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "out"),
-           "MAX_SECONDS": "10", "MIN_FREE_GB": "1", "START": "2026-12-01", "LAST": "", "COUNTRY": "PA", "SOURCE": SOURCE}
+           "JOB_STARTED": "100", "MAX_SECONDS": "10", "MIN_FREE_GB": "1", "START": "2026-12-01", "LAST": "", "COUNTRY": "PA", "SOURCE": SOURCE}
     done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert done.returncode == result, done.stderr
+    assert "--until 110 " in (tmp_path / "arguments").read_text()
     assert ((tmp_path / "out").exists() and "quota=exhausted" in (tmp_path / "out").read_text()) == marked
     assert (tmp_path / "quota.txt").exists() == marked
 

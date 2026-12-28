@@ -62,7 +62,7 @@ tag) when an authorized quota is available.
   project, using Cloud Monitoring. No quota limits, cloud billing settings,
   stored SQL, geometries, or upstream source catalogs are changed here.
 
-- The acquisition also stops by itself, with 76, after 4 h 45 min or with less than 4 GB of free disk,
+- The acquisition also stops by itself, with 76, 4 h 45 min after the start of the job or with less than 4 GB of free disk,
   always between two complete groups of bands. The SQL is checked and saved, the job ends with a
   warning, the next sources continue and a later run resumes the rest. When the disk is the limit, a
   later run restores the same SQL and hardly advances: the partition must then be stored in less space.
