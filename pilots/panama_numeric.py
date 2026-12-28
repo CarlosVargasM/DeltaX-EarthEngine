@@ -169,6 +169,68 @@ def outside_image(geom,grid,window):
     return x1<=window[0] or y1<=window[1] or x0>=window[2] or y0>=window[3]
 
 
+TILE=128  # Largest side, in native pixels, of a request
+
+
+def band_expression(im,bands):
+    """Unique aliases preserve the original independent values and masks per band.
+
+    addBands does not resample; the requested grid is the common native grid.
+    """
+    expression=None
+    for index,band in enumerate(bands):
+        b=im.select([band])
+        pair=b.unmask(0,False).rename(f"v{index}").addBands(b.mask().unmask(0,False).rename(f"m{index}"))
+        expression=pair if expression is None else expression.addBands(pair)
+    return expression
+
+
+def native_shape(geom,crs,a):
+    """Geometry in native pixels and its window: first column and row, and the ones after the last."""
+    from shapely.ops import transform
+    pix=transform(lambda x,y: (~a)*(x,y),transform(to_native(crs),geom))
+    x0,y0,x1,y1=pix.bounds
+    return pix,(math.floor(x0),math.floor(y0),math.ceil(x1),math.ceil(y1))
+
+
+def touched_cells(pg,x,y,w,h):
+    """Native cells of a window that touch the prepared geometry: (column, row), by rows."""
+    from shapely.geometry import Polygon
+    return [(x+j,y+i) for i in range(h) for j in range(w)
+            if pg.intersects(Polygon([(x+j,y+i),(x+j+1,y+i),(x+j+1,y+i+1),(x+j,y+i+1)]))]
+
+
+def request_window(expression,a,crs,x,y,w,h):
+    aa=a*Affine.translation(x,y)
+    return ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},**request_crs(crs)}})
+
+
+def register_grid(db,crs,a):
+    import hashlib
+    gridid=hashlib.sha256(json.dumps([crs,list(a)[:6]]).encode()).hexdigest()
+    db.execute("INSERT OR IGNORE INTO grid VALUES(?,?,?)",(gridid,crs,json.dumps(list(a)[:6])))
+    return gridid
+
+
+def forget(db,tid,source,asset,bands):
+    for band in bands:
+        db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
+
+
+def store_cells(db,tid,source,asset,bands,gridid,arr,cells,x,y,stats):
+    """Store the cells of a territory from a window whose first pixel is (x, y)."""
+    for index,band in enumerate(bands):
+        values,masks=arr[f"v{index}"],arr[f"m{index}"]
+        db.execute("INSERT OR REPLACE INTO variable VALUES(?,?,?,?,?)",(source,asset,band,gridid,str(values.dtype)))
+        rows=[]
+        for c,r in cells:
+            v=values[r-y,c-x].item()
+            ok=bool(masks[r-y,c-x]>0 and math.isfinite(v))
+            rows.append((tid,source,asset,band,gridid,c,r,v if ok else None,int(ok)))
+            stats[band][0]+=1;stats[band][1]+=int(ok)
+        db.executemany("INSERT INTO observation VALUES(?,?,?,?,?,?,?,?,?)",rows)
+
+
 def fetch_bands(db,tid,geom,source,asset,im,bands,grid):
     """Fetch same-grid bands together; preserve each native sample, mask, dtype and SQL key.
 
@@ -176,58 +238,68 @@ def fetch_bands(db,tid,geom,source,asset,im,bands,grid):
     no intersecting native cell is never sent to Earth Engine. All boundary-touching
     cells still use the same polygon-intersection predicate.
     """
-    import hashlib
-    from shapely.ops import transform
-    from shapely.geometry import Polygon, box
+    from shapely.geometry import box
     from shapely.prepared import prep
     crs,coefficients=grid
     a=Affine(*coefficients)
-    gridid=hashlib.sha256(json.dumps([crs,list(a)[:6]]).encode()).hexdigest()
-    db.execute("INSERT OR IGNORE INTO grid VALUES(?,?,?)",(gridid,crs,json.dumps(list(a)[:6])))
-    gg=transform(to_native(crs),geom)
-    pix=transform(lambda x,y: (~a)*(x,y),gg)
-    x0,y0,x1,y1=pix.bounds
-    x0,y0,x1,y1=math.floor(x0),math.floor(y0),math.ceil(x1),math.ceil(y1)
+    gridid=register_grid(db,crs,a)
+    pix,(x0,y0,x1,y1)=native_shape(geom,crs,a)
     pg=prep(pix)
     stats={band:[0,0] for band in bands}
-    for band in bands:
-        db.execute("DELETE FROM observation WHERE territory=? AND source=? AND asset=? AND band=?",(tid,source,asset,band))
-    # Unique aliases preserve the original independent values and masks per band.
-    # addBands does not resample; the requested grid is the common native grid.
-    expression=None
-    for index,band in enumerate(bands):
-        b=im.select([band])
-        pair=b.unmask(0,False).rename(f"v{index}").addBands(b.mask().unmask(0,False).rename(f"m{index}"))
-        expression=pair if expression is None else expression.addBands(pair)
+    forget(db,tid,source,asset,bands)
+    expression=band_expression(im,bands)
     workload_tag(source,tid)
     requests=skipped=0
-    for y in range(y0,y1,128):
-        for x in range(x0,x1,128):
-            w,h=min(128,x1-x),min(128,y1-y)
-            if not pg.intersects(box(x,y,x+w,y+h)):
-                skipped+=1
-                continue
-            cells=[(i,j,x+j,y+i) for i in range(h) for j in range(w)
-                   if pg.intersects(Polygon([(x+j,y+i),(x+j+1,y+i),(x+j+1,y+i+1),(x+j,y+i+1)]))]
+    for y in range(y0,y1,TILE):
+        for x in range(x0,x1,TILE):
+            w,h=min(TILE,x1-x),min(TILE,y1-y)
+            cells=touched_cells(pg,x,y,w,h) if pg.intersects(box(x,y,x+w,y+h)) else []
             if not cells:
                 skipped+=1
                 continue
-            aa=a*Affine.translation(x,y)
-            arr=ee.data.computePixels({"expression":expression,"fileFormat":"NUMPY_NDARRAY","grid":{"dimensions":{"width":w,"height":h},"affineTransform":{"scaleX":aa.a,"shearX":aa.b,"translateX":aa.c,"shearY":aa.d,"scaleY":aa.e,"translateY":aa.f},**request_crs(crs)}})
+            arr=request_window(expression,a,crs,x,y,w,h)
             requests+=1
-            for index,band in enumerate(bands):
-                values,masks=arr[f"v{index}"],arr[f"m{index}"]
-                db.execute("INSERT OR REPLACE INTO variable VALUES(?,?,?,?,?)",(source,asset,band,gridid,str(values.dtype)))
-                rows=[]
-                for i,j,c,r in cells:
-                    v=values[i,j].item()
-                    ok=bool(masks[i,j]>0 and math.isfinite(v))
-                    rows.append((tid,source,asset,band,gridid,c,r,v if ok else None,int(ok)))
-                    stats[band][0]+=1;stats[band][1]+=int(ok)
-                db.executemany("INSERT INTO observation VALUES(?,?,?,?,?,?,?,?,?)",rows)
+            store_cells(db,tid,source,asset,bands,gridid,arr,cells,x,y,stats)
     print("EE_REQUESTS",json.dumps({"territory":tid,"source":source,"asset":asset,"bands":bands,
                                      "compute_pixels":requests,"empty_tiles_skipped":skipped}),flush=True)
     return {band:tuple(counts) for band,counts in stats.items()}
+
+
+def shared_layout(geoms,tids,grid):
+    """Window that holds several territories in one request and the cells of each one, or None.
+
+    Only coarse grids: when the territories do not fit in one window, each one is requested alone.
+    """
+    from shapely.prepared import prep
+    if len(tids)<2: return None
+    crs,coefficients=grid
+    a=Affine(*coefficients)
+    shapes={tid:native_shape(geoms[tid],crs,a) for tid in tids}
+    windows=[window for _,window in shapes.values()]
+    x0,y0=min(w[0] for w in windows),min(w[1] for w in windows)
+    x1,y1=max(w[2] for w in windows),max(w[3] for w in windows)
+    if x1-x0>TILE or y1-y0>TILE: return None
+    cells={tid:touched_cells(prep(pix),w[0],w[1],w[2]-w[0],w[3]-w[1]) for tid,(pix,w) in shapes.items()}
+    return (x0,y0,x1-x0,y1-y0),cells
+
+
+def fetch_shared(db,layout,source,asset,im,bands,grid):
+    """One request for the territories of a shared layout: the same rows that separate requests store."""
+    crs,coefficients=grid
+    a=Affine(*coefficients)
+    (x,y,w,h),cells=layout
+    gridid=register_grid(db,crs,a)
+    workload_tag(source,"shared")
+    arr=request_window(band_expression(im,bands),a,crs,x,y,w,h)
+    result={}
+    for tid,own in cells.items():
+        stats={band:[0,0] for band in bands}
+        forget(db,tid,source,asset,bands)
+        store_cells(db,tid,source,asset,bands,gridid,arr,own,x,y,stats)
+        result[tid]={band:tuple(counts) for band,counts in stats.items()}
+    print("EE_REQUESTS",json.dumps({"territories":len(cells),"source":source,"asset":asset,"bands":bands,
+                                     "compute_pixels":1,"window":[w,h]}),flush=True)
+    return result
 
 
 def fetch_band(db,tid,geom,source,asset,im,band):
@@ -236,7 +308,7 @@ def fetch_band(db,tid,geom,source,asset,im,band):
     return fetch_bands(db,tid,geom,source,asset,im,[band],native_grid(im,band))[band]
 
 
-def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None):
+def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None,layouts=None):
     """Reuse successful band records, group only exact-grid pending bands and commit atomically.
 
     An ordinary mixed-band Earth Engine error falls back to independent bands.
@@ -244,8 +316,13 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None):
     failure, and carries in other_failures the real ones that came before it.
     With the metadata of the bands, a territory outside the image is recorded as done with
     zero expected cells, without any request: the image has no pixel there.
+    The metadata also avoid asking the projection of every band: it is asked once for each
+    different grid of the image and reused only when the answer is the one of the metadata.
+    Territories that fit in one window of the grid share a request; if it fails, each one is
+    requested alone. layouts keeps their cells between the images of a source.
     """
     metadata=metadata or {}
+    layouts={} if layouts is None else layouts
     done={(tid,band) for tid,band in db.execute(
         "SELECT territory,band FROM progress WHERE source=? AND asset=? AND status='done'",(source,asset))}
     pending={tid:[band for band in bands if (tid,band) not in done] for tid in geoms}
@@ -258,13 +335,16 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None):
         db.commit()
         print("ERROR",tid,source,asset,band,str(ex)[:400],flush=True)
 
-    groups={}
+    groups={};known={}
     workload_tag(source,"projection")
     for band in bands:
         targets=[tid for tid in geoms if band in pending[tid]]
         if not targets: continue
+        described=metadata.get(band,{})
+        key=(described.get("crs"),tuple(described.get("crs_transform") or ()))
         try:
-            grid=native_grid(im,band)
+            grid=known.get(key) or native_grid(im,band)
+            if (grid[0],tuple(grid[1]))==key: known[key]=grid
         except Exception as ex:
             for tid in targets: record_error(tid,band,ex)
             if daily_quota(ex):
@@ -299,16 +379,48 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None):
             else:
                 for band in group: record_error(tid,band,ex)
 
+    def process_shared(tids,group,grid,window):
+        """Territories whose bands were stored with one request; none when they must be requested alone."""
+        try:
+            tids=tuple(tid for tid in tids if not outside_image(geoms[tid],grid,window))
+            if (grid,tids) not in layouts: layouts[grid,tids]=shared_layout(geoms,tids,grid)
+            if layouts[grid,tids] is None: return ()
+            counts=fetch_shared(db,layouts[grid,tids],source,asset,im,group,grid)
+            db.executemany("INSERT OR REPLACE INTO progress VALUES(?,?,?,?,?,?,?,?)",
+                           [(tid,source,asset,band,"done",e,v,None) for tid in tids for band,(e,v) in counts[tid].items()])
+            db.commit()
+            for tid in tids:
+                for band,(e,v) in counts[tid].items(): print("DONE",tid,source,asset,band,e,v,flush=True)
+            return tids
+        except Exception as ex:
+            db.rollback()
+            if daily_quota(ex):
+                for tid in tids:
+                    for band in group: record_error(tid,band,ex)
+                ex.other_failures=failed
+                raise
+            print("EE_SHARED_FALLBACK",source,asset,group,str(ex)[:400],flush=True)
+            return ()
+
+    def check_limits():
+        if limits is None: return
+        try: limits.check()
+        except Paused as ex:
+            ex.other_failures=failed
+            raise
+
     for (grid,window),group in groups.items():
+        same={}
         for tid in geoms:
-            todo=[band for band in group if band in pending[tid]]
-            if not todo: continue
-            if limits is not None:
-                try: limits.check()
-                except Paused as ex:
-                    ex.other_failures=failed
-                    raise
-            process(tid,todo,grid,window)
+            todo=tuple(band for band in group if band in pending[tid])
+            if todo: same.setdefault(todo,[]).append(tid)
+        for todo,tids in same.items():
+            check_limits()
+            stored=process_shared(tids,list(todo),grid,window)
+            for tid in tids:
+                if tid in stored: continue
+                check_limits()
+                process(tid,list(todo),grid,window)
     return failed
 
 def run(args):
@@ -318,7 +430,7 @@ def run(args):
     for k,g in geoms.items():db.execute("INSERT OR IGNORE INTO territory VALUES(?,?)",(k,json.dumps(mapping(g))))
     db.commit()
     allgeom=ee.Geometry(mapping(unary_union(list(geoms.values()))))
-    failed=0;quota=False;paused=None
+    failed=0;quota=False;paused=None;layouts={}
     limits=Limits(args.output,getattr(args,"max_seconds",None),getattr(args,"min_free_gb",None))
     print("DISK_FREE_GB",round(limits.free(),1),flush=True)
     for source,kind,coll in SOURCES:
@@ -351,7 +463,7 @@ def run(args):
                 db.execute("INSERT OR IGNORE INTO acquisition VALUES(?,?,?,?,?,?)",(source,asset,str(stamp) if stamp is not None else None,kind,coll,json.dumps(props,default=str)))
                 db.commit()
                 bands=[b["id"] for b in info["bands"]]
-                failed+=extract_asset(db,geoms,source,asset,im,bands,{b["id"]:b for b in info["bands"]},limits)
+                failed+=extract_asset(db,geoms,source,asset,im,bands,{b["id"]:b for b in info["bands"]},limits,layouts)
         except Paused as ex:
             failed+=getattr(ex,"other_failures",0);paused=str(ex)
             print("PAUSED",source,paused,"free_gb",round(limits.free(),1),"sql_gb",round(Path(args.output).stat().st_size/1e9,2),flush=True)

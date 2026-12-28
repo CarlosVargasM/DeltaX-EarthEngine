@@ -195,7 +195,8 @@ def test_earth_engine_accepts_the_tag_of_every_request():
 def paused_run(tmp_path, stop, error=None):
     """Run two images of two bands on two grids; the limits stop the run before the given group."""
     path, asked = tmp_path / "PA-s2_l2.sqlite", []
-    crs, bands = Grid.CRS, [{**Grid.META, "id": b} for b in ("red", "swir")]
+    crs, coarse = Grid.CRS, (20.0, 0.0, 300000.0, 0.0, -20.0, 1500000.0)
+    bands = [{**Grid.META, "id": "red"}, {**Grid.META, "id": "swir", "crs_transform": list(coarse)}]
 
     def fetch(db, tid, geom, source, asset, im, group, grid):
         asked.append((asset, *group))
@@ -210,7 +211,7 @@ def paused_run(tmp_path, stop, error=None):
         if stop is not None and len(asked) >= stop:
             raise engine.Paused("disk")
 
-    grids = {"red": (crs, Grid.A), "swir": (crs, (20.0, 0.0, 300000.0, 0.0, -20.0, 1500000.0))}
+    grids = {"red": (crs, Grid.A), "swir": (crs, coarse)}
     args = SimpleNamespace(source=SOURCE, start="2026-12-01", end="2026-12-03", output=str(path))
     with mock.patch.object(engine, "ee") as fake, mock.patch.object(engine, "geometry", lambda: {"PA-X": Grid.at(50, 50)}), \
             mock.patch.object(engine.google.auth, "default", return_value=(mock.Mock(), None)), \
@@ -280,7 +281,7 @@ def test_images_are_requested_by_identifier(tmp_path):
     seen, args = [], SimpleNamespace(source="chirps", start="2026-12-01", end="2026-12-03", output=str(tmp_path / "x.sqlite"))
     with mock.patch.object(engine, "ee") as fake, mock.patch.object(engine, "geometry", lambda: {"PA-X": box(0, 0, 1, 1)}), \
             mock.patch.object(engine.google.auth, "default", return_value=(mock.Mock(), None)), \
-            mock.patch.object(engine, "extract_asset", lambda db, geoms, source, asset, im, bands, metadata, limits: seen.append((asset, bands, list(metadata))) or 0), \
+            mock.patch.object(engine, "extract_asset", lambda db, geoms, source, asset, im, bands, metadata, limits, layouts: seen.append((asset, bands, list(metadata))) or 0), \
             mock.patch.dict(os.environ, {"GEE_PROJECT_ID": "test"}):
         found = fake.ImageCollection.return_value.filterBounds.return_value.filterDate.return_value.sort.return_value
         found.size.return_value.getInfo.return_value = 2

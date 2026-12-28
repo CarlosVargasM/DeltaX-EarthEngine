@@ -86,3 +86,16 @@ tag) when an authorized quota is available.
   the MODIS grid, SR-ORG:6974, is unknown to PROJ and was sent as a definition instead of as a code.
 - The tags are now lowercase and a test uses the validation of the library. The MODIS request with its
   code is still to be confirmed with the provider.
+
+## Territories in one request
+
+- In coarse grids a territory is a few pixels. The run of 2026-12-27 sent 30,150 pixel requests for GPM in
+  El Salvador (1,199 images, 25 territories, 112 minutes) and 12,225 for ERA5-Land (489 images, 115 minutes).
+- When the territories pending the same bands fit in one window of 128 x 128 native pixels, one request reads
+  them all. Each territory keeps only the cells that it touches, so the SQL is the same. If the request fails,
+  each territory is requested alone; with the daily quota nothing is repeated.
+- The projection is asked once for each different grid of an image, not for every band, and is reused only when
+  the answer is the one of the image metadata. ERA5-Land has 69 bands.
+- Verified offline with the 28 territories of the master and the grids of GPM, ERA5-Land, SMAP, OISST and
+  Sentinel-5P: identical SQL dumps, 25 requests to 1 in El Salvador. Sentinel-5P does not fit in one window
+  there and keeps its separate requests. Time and EECU with the provider are still to be measured.

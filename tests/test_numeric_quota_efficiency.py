@@ -91,7 +91,7 @@ def expected_rows(tid,geom,bands):
 def actual_rows(db):
     return sorted(db.execute("SELECT * FROM observation").fetchall())
 
-class QuotaEfficiency(unittest.TestCase):
+class Offline(unittest.TestCase):
     def setUp(self):
         self.db=engine.db_open(":memory:")
         self.addCleanup(self.db.close)
@@ -102,6 +102,7 @@ class QuotaEfficiency(unittest.TestCase):
         self.out.__enter__()
         self.addCleanup(self.out.__exit__,None,None,None)
 
+class QuotaEfficiency(Offline):
     def test_native_values_masks_grid_and_types_identical(self):
         pixels=FakePixels()
         with mock.patch.object(ee.data,"computePixels",pixels):
@@ -158,6 +159,67 @@ class QuotaEfficiency(unittest.TestCase):
             self.assertEqual(engine.extract_asset(self.db,{"PA-X":GEOM,"SV-X":GEOM},"sentinel","scene",self.image,["red","nir"]),0)
         self.assertEqual(self.image.counter,["red","nir"])
         self.assertEqual(actual_rows(self.db),sorted(expected_rows("PA-X",GEOM,["red","nir"])+expected_rows("SV-X",GEOM,["red","nir"])))
+
+class SharedRequests(Offline):
+    """Territories that fit in one window of the grid are read with one request."""
+    NEAR={"SV-A":box(.0011,.0011,.0032,.0032),"SV-B":Polygon([(.0405,.0201),(.0495,.0201),(.0405,.0294)]),
+          "SV-C":box(.0021,.0021,.0052,.0032)}
+    META={b:{"crs":CRS,"crs_transform":list(spec[0])[:6]} for b,spec in SPECS.items()}
+
+    def extract(self,pixels,bands=("red","nir","qa","coarse"),geoms=None,db=None,metadata=None):
+        with mock.patch.object(ee.data,"computePixels",pixels):
+            return engine.extract_asset(db or self.db,geoms or self.NEAR,"sentinel","scene",self.image,list(bands),metadata)
+
+    def expected(self,bands=("red","nir","qa","coarse")):
+        return sorted(row for tid,g in self.NEAR.items() for row in expected_rows(tid,g,bands))
+
+    def test_shared_request_stores_the_same_database_as_separate_ones(self):
+        together,alone=FakePixels(),FakePixels()
+        other=engine.db_open(":memory:");self.addCleanup(other.close)
+        self.assertEqual(self.extract(together),0)
+        with mock.patch.object(engine,"shared_layout",return_value=None): self.assertEqual(self.extract(alone,db=other),0)
+        self.assertEqual((len(together.calls),len(alone.calls)),(2,6))
+        self.assertEqual(actual_rows(self.db),self.expected())
+        self.assertEqual(list(self.db.iterdump()),list(other.iterdump()))
+
+    def test_distant_territories_are_requested_alone(self):
+        pixels=FakePixels()
+        self.assertEqual(self.extract(pixels,["red"],{"SV-A":self.NEAR["SV-A"],"SV-Z":GEOM}),0)
+        self.assertEqual(len(pixels.calls),3)
+
+    def test_failed_shared_request_falls_back_to_each_territory(self):
+        def failure(fields,n):
+            if n==1: raise ee.EEException("too large")
+        pixels=FakePixels(failure)
+        self.assertEqual(self.extract(pixels,["red"]),0)
+        self.assertEqual(len(pixels.calls),4)
+        self.assertEqual(actual_rows(self.db),self.expected(["red"]))
+
+    def test_quota_in_a_shared_request_stops_without_retry(self):
+        self.extract(FakePixels(),["red"]);before=actual_rows(self.db)
+        def failure(fields,n): raise ee.EEException("custom quota daily_eecu_usage_time exceeded")
+        pixels=FakePixels(failure)
+        with self.assertRaisesRegex(ee.EEException,"daily_eecu_usage_time"): self.extract(pixels,["red","nir"])
+        self.assertEqual((len(pixels.calls),actual_rows(self.db)),(1,before))
+        self.assertEqual(set(self.db.execute("SELECT band,status FROM progress")),{("red","done"),("nir","error")})
+
+    def test_only_the_pending_territories_and_bands_are_shared(self):
+        self.extract(FakePixels(),["red"],{"SV-B":self.NEAR["SV-B"]})
+        pixels=FakePixels()
+        self.assertEqual(self.extract(pixels,["red","nir"]),0)
+        self.assertEqual([len(c) for c in pixels.calls],[4,2])  # A and C with both bands; B with the missing one
+        self.assertEqual(actual_rows(self.db),self.expected(["red","nir"]))
+
+    def test_projection_is_asked_once_for_each_grid_of_the_metadata(self):
+        self.assertEqual(self.extract(FakePixels(),metadata=self.META),0)
+        self.assertEqual(self.image.counter,["red","coarse"])
+        self.assertEqual(actual_rows(self.db),self.expected())
+
+    def test_projection_is_asked_for_every_band_when_the_metadata_disagree(self):
+        wrong={b:{"crs":CRS,"crs_transform":[9,0,0,0,9,0]} for b in SPECS}
+        self.assertEqual(self.extract(FakePixels(),metadata=wrong),0)
+        self.assertEqual(self.image.counter,list(SPECS))
+        self.assertEqual(actual_rows(self.db),self.expected())
 
 if __name__=="__main__":
     unittest.main()
