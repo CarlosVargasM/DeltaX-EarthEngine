@@ -67,6 +67,12 @@ tag) when an authorized quota is available.
   warning, the next sources continue and a later run resumes the rest. When the disk is the limit, a
   later run restores the same SQL and hardly advances: the partition must then be stored in less space.
 
+- The SQL was checked twice before the download: by its own step and again by the acquisition. On 2026-12-28
+  the first check of Sentinel-2 L2A in El Salvador (about 30 GB) took 74 minutes; in the smaller files both
+  checks took the same. The step now leaves a receipt with
+  the size, date and inode of the file, its source and the geometry of the master, and the acquisition repeats
+  the check only when something differs. The integrity check at the end of the acquisition does not change.
+
 ## Territories outside the image and daily use of the quota (2026-12-27)
 
 - `filterBounds` selects the images of a whole country, so every territory was requested in every image.

@@ -106,7 +106,7 @@ jobs:
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
-          python -u pilots/territorial_date_download.py --inventory-only --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
+          python -u pilots/territorial_date_download.py --inventory-only --receipt checked.json --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
       - uses: google-github-actions/auth@v3
         if: steps.quota.outputs.available == 'true'
         with:
@@ -130,7 +130,7 @@ jobs:
           SOURCE: ${{ matrix.source }}
         run: |
           END=${LAST:-$(TZ=America/Santiago date +%F)}
-          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" --until "$((JOB_STARTED + MAX_SECONDS))" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
+          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" --receipt checked.json --until "$((JOB_STARTED + MAX_SECONDS))" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
           if [ "${CODE:-0}" = 75 ]; then
             echo "quota=exhausted" >> "$GITHUB_OUTPUT"
             echo "$COUNTRY $SOURCE $(date -u +%FT%TZ)" > quota.txt

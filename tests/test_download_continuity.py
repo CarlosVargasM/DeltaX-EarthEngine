@@ -272,6 +272,67 @@ def test_time_limit_counts_from_the_start_of_the_job(tmp_path, monkeypatch):
     assert download_job()["steps"][0]["id"] == "quota" and "started=" in download_job()["steps"][0]["run"]
 
 
+def test_unchanged_sql_is_checked_only_once(tmp_path, monkeypatch, capsys):
+    import territorial_date_download as download
+    path, note, checks, runs = tmp_path / "PA-s2_l2.sqlite", tmp_path / "checked.json", [], []
+    shapes = {"PA-X": box(0, 0, 1, 1)}
+    build(path, {("a", "red"): ("done", 1)})
+    real = download.inventory
+    monkeypatch.setattr(download, "inventory", lambda *args: checks.append(1) or real(*args))
+    monkeypatch.setattr(download, "territories", lambda country, folder: shapes)
+    monkeypatch.setattr(download.engine, "run", lambda args: runs.append(1))
+    monkeypatch.setattr(download.engine, "geometry", None)
+
+    def call(*extra, source=SOURCE):
+        checks.clear()
+        monkeypatch.setattr(sys, "argv", ["x", "--country", "PA", "--source", source, "--start", "2026-12-01", "--end", "2026-12-02",
+                                          "--output", str(path), *extra])
+        download.main()
+        return len(checks)
+
+    assert call() == 1  # Without a receipt it is always checked
+    assert call("--inventory-only", "--receipt", str(note)) == 1
+    before = path.read_bytes()
+    assert call("--receipt", str(note)) == 0 and "SQL_ALREADY_CHECKED" in capsys.readouterr().out
+    assert call("--inventory-only", "--receipt", str(note)) == 1  # The check itself is never skipped
+    shapes["PA-X"] = box(0, 0, 2, 2)  # The master changed: the check runs and rejects the file
+    with pytest.raises(SystemExit):
+        call("--receipt", str(note))
+    shapes["PA-X"] = box(0, 0, 1, 1)
+    note.write_text("{")
+    assert call("--receipt", str(note)) == 1
+    call("--inventory-only", "--receipt", str(note))
+    os.utime(path, ns=(1, 1))
+    assert call("--receipt", str(note)) == 1  # Touched after the check
+    path.unlink()
+    path.write_bytes(before)
+    call("--inventory-only", "--receipt", str(note))
+    path.write_bytes(before[:-1] + b"x")
+    try:
+        call("--receipt", str(note))
+    except SystemExit:
+        pass
+    assert checks == [1]
+
+
+def test_a_rejected_sql_leaves_no_receipt(tmp_path, monkeypatch):
+    import territorial_date_download as download
+    path, note = tmp_path / "PA-s2_l2.sqlite", tmp_path / "checked.json"
+    build(path, {("a", "red"): ("done", 1)})
+    monkeypatch.setattr(download, "territories", lambda country, folder: {"PA-X": box(0, 0, 2, 2)})
+    monkeypatch.setattr(sys, "argv", ["x", "--country", "PA", "--source", SOURCE, "--start", "2026-12-01", "--end", "2026-12-02",
+                                      "--output", str(path), "--inventory-only", "--receipt", str(note)])
+    with pytest.raises(SystemExit):
+        download.main()
+    assert not note.exists()
+
+
+def test_check_and_download_share_the_receipt():
+    commands = [s["run"] for s in download_job()["steps"] if "territorial_date_download.py" in s.get("run", "")]
+    assert len(commands) == 2 and all("--receipt checked.json" in c for c in commands)
+    assert ["--inventory-only" in c for c in commands] == [True, False]
+
+
 def test_download_stops_before_the_limit_of_github():
     job = download_job()
     seconds = next(s for s in job["steps"] if s.get("id") == "acquire")["env"]["MAX_SECONDS"]
