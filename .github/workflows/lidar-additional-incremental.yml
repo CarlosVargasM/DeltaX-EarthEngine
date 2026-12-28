@@ -1,14 +1,6 @@
 name: Additional LiDAR incremental
 on:
-  workflow_dispatch:
-  workflow_run:
-    workflows: ['Descarga satelital incremental de los territorios del maestro']
-    types: [completed]
-    branches: [main]
-  push:
-    paths:
-      - pilots/lidar_additional_incremental.py
-      - .github/workflows/lidar-additional-incremental.yml
+  workflow_dispatch:  # Only by hand: the daily search found nothing, NASA publishes these data weeks or months later
 permissions:
   contents: read
   actions: read

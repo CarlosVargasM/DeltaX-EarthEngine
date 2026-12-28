@@ -1,0 +1,64 @@
+name: Preserve CFD replays
+# Only by hand. Copies the three wind replays that the viewers use from their artifacts, which expire on 2027-03-19, to
+# a draft release: only people with write access to the repository can see or download it. Nothing is deleted.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preserve-cfd-replays
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: cfd-replays-2026-12
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the draft once
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --title "CFD replays, private copy" --notes "Join the parts of a file in order to have the original zip; its SHA-256 is in the .sha256 file. Do not publish."
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+  copy:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: PA-BIOMUSEO-01, artifact: 17312452469, sha256: 79400871d5eb991a589459f185c22789b014528215f33b7e671493cc8adb8b90}
+          - {name: PA-ANCON-01, artifact: 17313140233, sha256: 2ddf119876d7aa00a112acae889fc3c17cc7a4202adeb38f586bf12736d556ba}
+          - {name: PA-PNM-01, artifact: 17313790264, sha256: 615e6c01c3e796a46889334a023c2810b87583fff0aa16a9baa46ad28256c05d}
+    env:
+      NAME: ${{ matrix.name }}
+      ARTIFACT: ${{ matrix.artifact }}
+      SHA: ${{ matrix.sha256 }}
+    steps:
+      - name: Copy in parts and read back
+        shell: bash
+        run: |
+          # A release file is limited to 2 GB: the zip passes through in parts and never occupies the whole disk.
+          export PREFIX="CFD-replay-$NAME.zip.part-"
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" \
+            | tee >(sha256sum | cut -d' ' -f1 > read.txt) \
+            | split -b 1900000000 -d -a 2 --filter='set -e; cat > "$FILE"; for TRY in 1 2 3; do gh release upload "$TAG" "$FILE" --clobber && rm "$FILE" && exit 0; sleep 20; done; exit 1' - "$PREFIX"
+          for _ in 1 2 3 4 5; do test -s read.txt && break; sleep 1; done
+          test "$(cat read.txt)" = "$SHA"
+          # What counts is what can be downloaded again
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -F "$PREFIX" | sort > parts.txt
+          test -s parts.txt
+          while read -r PART; do
+            gh release download "$TAG" --pattern "$PART" --output - < /dev/null
+          done < parts.txt | sha256sum | cut -d' ' -f1 > stored.txt
+          test "$(cat stored.txt)" = "$SHA"
+          echo "$SHA  CFD-replay-$NAME.zip" > "CFD-replay-$NAME.zip.sha256"
+          gh release upload "$TAG" "CFD-replay-$NAME.zip.sha256" --clobber
+          echo "::notice::$NAME stored in $(wc -l < parts.txt) parts and read back: $SHA"

@@ -1,13 +1,10 @@
 name: ATL08 permanent archive
 on:
-  push:
-    paths:
-      - .github/workflows/atl08-permanent-archive.yml
-  workflow_dispatch:
-  workflow_run:
-    workflows: ['Descarga satelital incremental de los territorios del maestro']
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:  # By hand, after a download that searched for LiDAR
+    inputs:
+      run_id:
+        description: Number of the download run that searched for LiDAR
+        required: true
 permissions:
   contents: write
   actions: read
@@ -23,7 +20,7 @@ jobs:
           ref: main
       - env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id || '' }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
           mkdir -p data/lidar/atl08
           for pair in PA:17805209673 SV:17805758427; do

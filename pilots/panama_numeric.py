@@ -423,6 +423,16 @@ def extract_asset(db,geoms,source,asset,im,bands,metadata=None,limits=None,layou
                 process(tid,list(todo),grid,window)
     return failed
 
+def wanted_bands(available,wanted,asset):
+    """The bands of the image that were asked for, in the order of the image; all of them without a list.
+
+    Some images do not have every band (a Landsat scene without temperature, a radar scene with one
+    polarization): what is missing is printed. An image without any of them is an error, not an empty result."""
+    if wanted is None:return available
+    found=[b for b in available if b in wanted];missing=[b for b in wanted if b not in available]
+    if not found:raise ValueError("None of the requested bands is in "+asset+": "+", ".join(wanted))
+    if missing:print("BANDS_NOT_IN_IMAGE",asset,missing,flush=True)
+    return found
 def run(args):
     creds,_=google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine","https://www.googleapis.com/auth/cloud-platform"])
     creds.refresh(Request());ee.Initialize(credentials=creds,project=os.environ["GEE_PROJECT_ID"])
@@ -462,7 +472,7 @@ def run(args):
                 stamp=props.get("system:time_start")
                 db.execute("INSERT OR IGNORE INTO acquisition VALUES(?,?,?,?,?,?)",(source,asset,str(stamp) if stamp is not None else None,kind,coll,json.dumps(props,default=str)))
                 db.commit()
-                bands=[b["id"] for b in info["bands"]]
+                bands=wanted_bands([b["id"] for b in info["bands"]],getattr(args,"bands",None),asset)
                 failed+=extract_asset(db,geoms,source,asset,im,bands,{b["id"]:b for b in info["bands"]},limits,layouts)
         except Paused as ex:
             failed+=getattr(ex,"other_failures",0);paused=str(ex)

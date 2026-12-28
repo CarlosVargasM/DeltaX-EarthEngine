@@ -99,3 +99,16 @@ tag) when an authorized quota is available.
 - Verified offline with the 28 territories of the master and the grids of GPM, ERA5-Land, SMAP, OISST and
   Sentinel-5P: identical SQL dumps, 25 requests to 1 in El Salvador. Sentinel-5P does not fit in one window
   there and keeps its separate requests. Time and EECU with the provider are still to be measured.
+
+## Only the bands in use
+
+- The audit of 2026-12-28 found that no page, model or program of DeltaX uses 278 of the 330 bands of the daily
+  download. They took 2.8 of the 3.9 GB stored in December and 77 % of the processing time.
+- `BANDS` in `pilots/territorial_date_download.py` lists what is requested: 41 bands of 8 sources. A band or a source is
+  asked for again by adding it there and in the matrix of the workflow. `--all-bands` asks for a whole product.
+- Sentinel-2 is stored once, by DeltaX-MRV. Its index of December has the 58 L2A scenes that this download had, with the
+  same ten bands and the classification. The L1C copy is not requested either.
+- What was already downloaded is not deleted, but the artifacts of the removed sources are not renewed: they expire
+  90 days after their last run, at the end of March 2027.
+- LiDAR (ATL08, ATL03 and GEDI) is searched only by hand: the daily searches of December found no acquisition. NASA
+  publishes these data weeks or months after the pass, so a later search is still needed to have December.

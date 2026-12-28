@@ -9,6 +9,25 @@ import panama_numeric as engine
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
 from central_sql_inventory import inventory, ArchiveError
 
+# What the daily download asks for. The rest of the bands and sources have no use in any page, model or program of
+# DeltaX (audit of 2026-12-28). Sentinel-2 L1C and L2A are not here: DeltaX-MRV stores the same L2A scenes, with the
+# same ten bands and the classification. A band is asked for again by adding it here.
+BANDS = {
+    "landsat9": ("SR_B4", "SR_B5", "ST_B10", "QA_PIXEL", "QA_RADSAT"),
+    "landsat8": ("SR_B4", "SR_B5", "ST_B10", "QA_PIXEL", "QA_RADSAT"),
+    "s1": ("VV", "VH", "angle"),
+    "gpm": ("precipitation",),
+    "smap": ("soil_moisture_am", "soil_moisture_pm"),
+    "era5_land": ("dewpoint_temperature_2m", "temperature_2m", "skin_temperature", "soil_temperature_level_1", "soil_temperature_level_2",
+        "soil_temperature_level_3", "soil_temperature_level_4", "volumetric_soil_water_layer_1", "volumetric_soil_water_layer_2",
+        "volumetric_soil_water_layer_3", "volumetric_soil_water_layer_4", "u_component_of_wind_10m", "v_component_of_wind_10m", "surface_pressure",
+        "leaf_area_index_high_vegetation", "leaf_area_index_low_vegetation", "surface_solar_radiation_downwards_hourly",
+        "potential_evaporation_hourly", "runoff_hourly", "sub_surface_runoff_hourly", "surface_runoff_hourly", "total_evaporation_hourly",
+        "total_precipitation_hourly"),
+    "dynamic_world": ("label",),
+    "s2_cloud": ("probability",),
+}
+
 def territories(country, master_dir):
     """Every territory of the country in the master, whatever their number."""
     from territorial_stock import load_territories
@@ -24,6 +43,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--country", choices=["SV", "PA"], required=True)
     p.add_argument("--source", choices=[s[0] for s in engine.SOURCES if s[1] == "C"], required=True)
+    p.add_argument("--all-bands", action="store_true", help="Every band of the product, not only the ones of BANDS")
     p.add_argument("--master-dir", default="mrv/engine")
     p.add_argument("--output", required=True)
     p.add_argument("--start", default="2026-12-01")
@@ -47,9 +67,11 @@ def main():
         p.error("Existing SQL not found; refusing automatic initialization")
     if a.inventory_only:
         return
+    if a.source not in BANDS and not a.all_bands:
+        p.error("The source has no bands in use; --all-bands asks for all of them")
     print("TERRITORIES", sorted(geoms), flush=True)
     engine.geometry = lambda: geoms
-    engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output,
+    engine.run(SimpleNamespace(source=a.source, bands=None if a.all_bands else BANDS[a.source], start=a.start, end=a.end, output=a.output,
                                max_seconds=None if a.until is None else a.until - time.time(), min_free_gb=a.min_free_gb))
 
 if __name__ == "__main__":

@@ -13,6 +13,10 @@ on:
         description: First day, YYYY-MM-DD; the start of the incremental archive when empty
       end:
         description: Exclusive last day, YYYY-MM-DD; today when empty
+      lidar:
+        description: Search also for new ATL08 LiDAR of NASA
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -40,11 +44,10 @@ jobs:
     strategy:
       fail-fast: false
       # One at a time, in this order: the quota goes first to the first sources of the list.
-      # Light products, then high resolution, then hourly and derived ones. Sentinel-5P goes last: on
-      # 2026-12-24 it took 567 of the 842 bands that the quota allowed and gave 133 valid values.
+      # Only sources with bands in use (BANDS in pilots/territorial_date_download.py); Sentinel-2 L2A is stored by DeltaX-MRV.
       max-parallel: 1
       matrix:
-        source: ["chirps","era5_daily","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","modis_lst","landsat9","landsat8","s2_l2","s1","gpm","smap","lights","sea_temp","era5_land","dynamic_world","s2_cloud","s2_l1","s5_no2","s5_aerosol_height","s5_aerosol","s5_cloud","s5_co","s5_so2","s5_ch4","s5_o3","s5_hcho"]
+        source: ["landsat9","landsat8","s1","gpm","smap","era5_land","dynamic_world","s2_cloud"]
         country: [PA, SV]  # Panama first: a 10 m scene takes about 7 requests there and 552 in El Salvador
     env:
       QUOTA_MARK: daily-quota-exhausted-${{ github.run_attempt }}
@@ -161,7 +164,8 @@ jobs:
           path: data/*.sqlite
           if-no-files-found: warn
           retention-days: 90
-  lidar:
+  lidar:  # Only when it is asked for: NASA publishes these data weeks or months later, and the daily search found nothing
+    if: inputs.lidar
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -190,12 +194,12 @@ jobs:
           NAME="territorial-dec01-18-$COUNTRY-ATL08_V7"
           set -euo pipefail
           ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.created_at,.id] | @tsv' | sort -k1,1r -k2,2nr | sed -n '1s/.*\t//p')
-          if [ -z "$ID" ]; then
-            echo "::error::Existing SQL archive unavailable; no automatic initialization"
-            exit 1
+          if [ -n "$ID" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
+            unzip -p prior/archive.zip "$COUNTRY-ATL08_V7.sqlite" > prior/archive.sqlite
+          else  # The search is not daily and artifacts expire: the repository keeps the last archived copy
+            cp "data/lidar/atl08/$COUNTRY-ATL08_V7.sqlite" prior/archive.sqlite
           fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
-          unzip -p prior/archive.zip "$COUNTRY-ATL08_V7.sqlite" > prior/archive.sqlite
           test -s prior/archive.sqlite
           mv prior/archive.sqlite "data/$COUNTRY-ATL08_V7.sqlite"
           echo "Restored artifact ID $ID (legacy recovery; not proof of complete central SQL)"
