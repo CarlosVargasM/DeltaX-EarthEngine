@@ -265,7 +265,7 @@ def test_time_limit_counts_from_the_start_of_the_job(tmp_path, monkeypatch):
     monkeypatch.setattr(download.engine, "geometry", None)
     started = int(time.time()) - 3000  # Restoring and checking the SQL took 50 minutes
     for extra in ([], ["--until", str(started + 17100)]):
-        monkeypatch.setattr(sys, "argv", ["x", "--country", "PA", "--source", "chirps", "--start", "2026-12-01", "--end", "2026-12-02",
+        monkeypatch.setattr(sys, "argv", ["x", "--country", "PA", "--source", "gpm", "--start", "2026-12-01", "--end", "2026-12-02",
                                           "--output", str(path), "--initialize-empty", *extra])
         download.main()
     assert seen[0] is None and seen[1] == pytest.approx(14100, abs=5)
@@ -344,8 +344,45 @@ def test_every_source_is_requested_once_and_one_at_a_time():
     sources = strategy["matrix"]["source"]
     assert strategy["max-parallel"] == 1
     assert sorted(sources) == sorted(s[0] for s in engine.SOURCES if s[1] == "C" and s[0] in sources)
-    assert len(sources) == len(set(sources)) == 29
-    assert all(s.startswith("s5_") for s in sources[-9:])
+    assert len(sources) == len(set(sources))
+    assert set(sources) == set(adapter().BANDS), "every source has bands in use and every band in use is asked for"
+
+
+def adapter():
+    sys.path.insert(0, str(ROOT / "engine"))
+    import territorial_date_download
+    return territorial_date_download
+
+
+def test_only_the_bands_in_use_are_requested(capsys):
+    available = ["SR_B3", "SR_B4", "SR_B5", "QA_PIXEL"]
+    assert engine.wanted_bands(available, None, "a") == available
+    assert engine.wanted_bands(available, ("SR_B5", "SR_B4", "ST_B10"), "a") == ["SR_B4", "SR_B5"]
+    assert "ST_B10" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="None of the requested bands"):
+        engine.wanted_bands(available, ("VV",), "a")
+
+
+@pytest.mark.parametrize("source,extra,bands", [("s1", [], ("VV", "VH", "angle")), ("s1", ["--all-bands"], None), ("chirps", ["--all-bands"], None), ("chirps", [], "error")])
+def test_the_territorial_download_passes_its_bands(tmp_path, source, extra, bands):
+    module, seen = adapter(), []
+    arguments = ["x", "--country", "PA", "--source", source, "--output", str(tmp_path / "n.sqlite"), "--initialize-empty", *extra]
+    with mock.patch.object(module, "territories", return_value={"PA-X": box(0, 0, 1, 1)}), mock.patch.object(module.engine, "run", seen.append), \
+            mock.patch.object(module.engine, "geometry"), mock.patch.object(sys, "argv", arguments):
+        if bands == "error":
+            with pytest.raises(SystemExit):
+                module.main()
+            assert not seen
+        else:
+            module.main()
+            assert seen[0].bands == bands
+
+
+def test_lidar_is_searched_only_when_it_is_asked_for():
+    for name in ("lidar-additional-incremental.yml", "atl08-permanent-archive.yml"):
+        assert set(yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))[True]) == {"workflow_dispatch"}, name
+    flow = yaml.safe_load((WORKFLOWS / "territorial-download-20261201-18.yml").read_text(encoding="utf-8"))
+    assert flow["jobs"]["lidar"]["if"] == "inputs.lidar" and flow[True]["workflow_dispatch"]["inputs"]["lidar"]["default"] is False
 
 
 def test_workflows_wait_for_names_that_exist():
