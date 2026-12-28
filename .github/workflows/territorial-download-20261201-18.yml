@@ -1,6 +1,8 @@
 name: Descarga satelital incremental de los territorios del maestro
 # Cada ejecución continúa donde terminó la anterior. La cuota diaria gratuita de Earth Engine puede
 # detenerla antes del final: lo ya descargado se conserva y basta con volver a ejecutarla otro día.
+# Cada mes tiene su propio archivo. El anterior sigue abierto hasta el día 26, porque algunos productos
+# llegan semanas después; el 28 lo guarda monthly-archive.yml.
 # Agotar la cuota no es un error: el trabajo termina con un aviso y los siguientes no la consultan.
 # The project has a daily Earth Engine quota that is renewed at midnight, Pacific time. The three uses
 # are separated so that the check runs first and the resumable acquisitions take what is left.
@@ -9,10 +11,8 @@ on:
     - cron: '0 11 * * *'  # The quota is renewed every day. The 27th it is left for the monthly check
   workflow_dispatch:
     inputs:
-      start:
-        description: First day, YYYY-MM-DD; the start of the incremental archive when empty
-      end:
-        description: Exclusive last day, YYYY-MM-DD; today when empty
+      month:
+        description: Month, YYYY-MM; the open months when empty
 permissions:
   contents: read
   actions: read
@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.day.outputs.run }}
+      months: ${{ steps.months.outputs.months }}
     steps:
       - id: day
         env:
@@ -33,6 +34,14 @@ jobs:
           RUN=true
           [ -n "$CRON" ] && [ "$(date -u +%d)" = 27 ] && RUN=false
           echo "run=$RUN" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: months
+        shell: bash  # With pipefail: an error is not hidden by tee
+        env:
+          MONTH: ${{ inputs.month }}
+        run: python3 pilots/monthly_archive.py months ${MONTH:+--month "$MONTH"} | tee -a "$GITHUB_OUTPUT"
   gee:
     needs: turn
     if: needs.turn.outputs.run == 'true'
@@ -44,6 +53,7 @@ jobs:
       # 2026-12-24 it took 567 of the 842 bands that the quota allowed and gave 133 valid values.
       max-parallel: 1
       matrix:
+        month: ${{ fromJSON(needs.turn.outputs.months) }}
         source: ["chirps","era5_daily","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","modis_lst","landsat9","landsat8","s2_l2","s1","gpm","smap","lights","sea_temp","era5_land","dynamic_world","s2_cloud","s2_l1","s5_no2","s5_aerosol_height","s5_aerosol","s5_cloud","s5_co","s5_so2","s5_ch4","s5_o3","s5_hcho"]
         country: [PA, SV]  # Panama first: a 10 m scene takes about 7 requests there and 552 in El Salvador
     env:
@@ -54,6 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
           FOUND=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$QUOTA_MARK" --jq .total_count) || FOUND=0
           if [ "$FOUND" != 0 ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -77,35 +88,55 @@ jobs:
           python-version: '3.12'
       - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
         if: steps.quota.outputs.available == 'true'
+      - name: Name and dates of the partition
+        id: part
+        if: steps.quota.outputs.available == 'true'
+        shell: bash
+        env:
+          MONTH: ${{ matrix.month }}
+          COUNTRY: ${{ matrix.country }}
+          SOURCE: ${{ matrix.source }}
+        run: python pilots/monthly_archive.py partition --month "$MONTH" --country "$COUNTRY" --source "$SOURCE" | tee -a "$GITHUB_OUTPUT"
       - name: Restore existing numeric SQL without altering archived originals
         id: restore
         if: steps.quota.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.part.outputs.name }}
+          FIRST: ${{ steps.part.outputs.first }}
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
           mkdir -p data prior
-          NAME="territorial-dec01-18-$COUNTRY-$SOURCE"
           set -euo pipefail
-          ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.created_at,.id] | @tsv' | sort -k1,1r -k2,2nr | sed -n '1s/.*\t//p')
+          FOUND=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | [.expired,.created_at,.id] | @tsv')
+          ID=$(printf '%s\n' "$FOUND" | sort -k1,1 -k2,2r -k3,3nr | sed -n '1s/^false\t.*\t//p')
           if [ -n "$ID" ]; then
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > prior/archive.zip
             unzip -p prior/archive.zip "$COUNTRY-$SOURCE.sqlite" > prior/archive.sqlite
             test -s prior/archive.sqlite
+            rm prior/archive.zip
             mv prior/archive.sqlite "data/$COUNTRY-$SOURCE.sqlite"
             echo "Restored artifact ID $ID (legacy recovery; not proof of complete central SQL)"
           fi
-          # Adds the bands preserved in the repository; fails when neither copy exists.
-          python -u pilots/merge_preserved_archive.py --working "data/$COUNTRY-$SOURCE.sqlite"
+          if [ "$FIRST" = true ]; then
+            # Adds the bands preserved in the repository; fails when neither copy exists.
+            python -u pilots/merge_preserved_archive.py --working "data/$COUNTRY-$SOURCE.sqlite"
+          elif [ -z "$FOUND" ]; then
+            echo "new=true" >> "$GITHUB_OUTPUT"  # This month never had a copy of this partition
+          elif [ -z "$ID" ]; then
+            echo "::error::The copies of $NAME expired; recover the month from its release. No automatic initialization"
+            exit 1
+          fi
       - name: Verify recovered SQL and master before authentication
         id: preflight
         if: steps.quota.outputs.available == 'true'
         env:
+          NEW: ${{ steps.restore.outputs.new }}
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
-          python -u pilots/territorial_date_download.py --inventory-only --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
+          python -u pilots/territorial_date_download.py --inventory-only ${NEW:+--initialize-empty} --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite"
       - uses: google-github-actions/auth@v3
         if: steps.quota.outputs.available == 'true'
         with:
@@ -117,17 +148,19 @@ jobs:
         if: steps.quota.outputs.available == 'true'
         shell: bash
         env:
-          # GitHub ends a job after 6 hours and then its SQL is not saved: 75 minutes are left to check and upload it.
+          # GitHub ends a job after 6 hours and then its SQL is not saved: 75 minutes are left to check and upload
+          # it. The time counts from the start of the job: restoring and checking a large SQL also takes minutes.
           MAX_SECONDS: 17100
           MIN_FREE_GB: 4
-          START: ${{ inputs.start || '2026-12-01' }}
-          LAST: ${{ inputs.end }}
+          JOB_STARTED: ${{ steps.quota.outputs.started }}
+          NEW: ${{ steps.restore.outputs.new }}
+          START: ${{ steps.part.outputs.start }}
+          END: ${{ steps.part.outputs.end }}
           GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
           COUNTRY: ${{ matrix.country }}
           SOURCE: ${{ matrix.source }}
         run: |
-          END=${LAST:-$(TZ=America/Santiago date +%F)}
-          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" --max-seconds "$MAX_SECONDS" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
+          python -u pilots/territorial_date_download.py --start "$START" --end "$END" --country "$COUNTRY" --source "$SOURCE" --output "data/$COUNTRY-$SOURCE.sqlite" ${NEW:+--initialize-empty} --until "$((JOB_STARTED + MAX_SECONDS))" --min-free-gb "$MIN_FREE_GB" 2>&1 | tee run.log || CODE=${PIPESTATUS[0]}
           if [ "${CODE:-0}" = 75 ]; then
             echo "quota=exhausted" >> "$GITHUB_OUTPUT"
             echo "$COUNTRY $SOURCE $(date -u +%FT%TZ)" > quota.txt
@@ -154,7 +187,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.preflight.outcome == 'success' && steps.acquire.outcome != 'skipped'
         with:
-          name: territorial-dec01-18-${{ matrix.country }}-${{ matrix.source }}
+          name: ${{ steps.part.outputs.name }}
           path: data/*.sqlite
           if-no-files-found: warn
           retention-days: 90

@@ -1,7 +1,7 @@
 """Territorial date-window adapter; preserve the existing numerical engine and SQL schema."""
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-import argparse, json, sys
+import argparse, json, sys, time
 from pathlib import Path
 from types import SimpleNamespace
 from shapely.ops import unary_union
@@ -30,7 +30,7 @@ def main():
     p.add_argument("--end", default=datetime.now(ZoneInfo("America/Santiago")).date().isoformat(), help="Exclusive end date")
     p.add_argument("--inventory-only", action="store_true", help="Read the existing SQL and validate master geometry without any provider access")
     p.add_argument("--initialize-empty", action="store_true", help="Explicit initial acquisition of a genuinely new archive; never use for resuming")
-    p.add_argument("--max-seconds", type=float, help="Stop between two groups of bands after this time and keep the rest pending")
+    p.add_argument("--until", type=float, help="Stop between two groups of bands at this time (seconds since 1970) and keep the rest pending")
     p.add_argument("--min-free-gb", type=float, help="Stop in the same way when the disk has less free space")
     a = p.parse_args()
     today = datetime.now(ZoneInfo("America/Santiago")).date()
@@ -43,14 +43,14 @@ def main():
             print("SQL_INVENTORY", json.dumps(inventory(path, a.source, geoms), sort_keys=True), flush=True)
         except ArchiveError as exc:
             p.error(str(exc))
-    elif a.inventory_only or not a.initialize_empty:
+    elif not a.initialize_empty:
         p.error("Existing SQL not found; refusing automatic initialization")
     if a.inventory_only:
         return
     print("TERRITORIES", sorted(geoms), flush=True)
     engine.geometry = lambda: geoms
     engine.run(SimpleNamespace(source=a.source, start=a.start, end=a.end, output=a.output,
-                               max_seconds=a.max_seconds, min_free_gb=a.min_free_gb))
+                               max_seconds=None if a.until is None else a.until - time.time(), min_free_gb=a.min_free_gb))
 
 if __name__ == "__main__":
     main()

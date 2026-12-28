@@ -1,0 +1,150 @@
+name: Monthly archive of the satellite values
+# The copies of the daily download expire after 90 days. Once a month, the previous month is verified,
+# compressed and kept in a draft release, which does not expire and only the editors of the repository see.
+# Nothing is public until this workflow is run by hand with "publish". Do not use the button of the release
+# page: its tag would start the workflows that listen to pushes. No provider access and no quota.
+on:
+  schedule:
+    - cron: '20 15 28 * *'  # The download of the previous month ends on the 26th
+  workflow_dispatch:
+    inputs:
+      month:
+        description: Month, YYYY-MM; the previous month when empty. A month still open can also be saved
+        type: string
+      publish:
+        description: Do not save; make public the complete draft of that month
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: monthly-archive
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ inputs.month }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | [.tag_name, .draft, any(.assets[]; .name == "manifest.json")] | @tsv' > releases.tsv
+          python3 pilots/monthly_archive.py tag ${MONTH:+--month "$MONTH"} --releases releases.tsv --publish | tee part.txt
+          TAG=$(sed -n 's/^tag=//p' part.txt)
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          echo "::notice::$TAG is public"
+  draft:
+    if: github.ref == 'refs/heads/main' && !inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      month: ${{ steps.tag.outputs.month }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ inputs.month }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | [.tag_name, .draft, any(.assets[]; .name == "manifest.json")] | @tsv' > releases.tsv
+          python3 pilots/monthly_archive.py tag ${MONTH:+--month "$MONTH"} --releases releases.tsv | tee part.txt
+          cat part.txt >> "$GITHUB_OUTPUT"
+          TAG=$(sed -n 's/^tag=//p' part.txt)
+          if ! cut -f1 releases.tsv | grep -qxF "$TAG"; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Satellite values ${TAG#data-}" --notes "In preparation: not complete until manifest.json is here."
+          fi
+  partition:
+    needs: draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        source: ["chirps","era5_daily","modis_veg","modis_lai","modis_gpp","modis_et","modis_fire","modis_lst","landsat9","landsat8","s2_l2","s1","gpm","smap","lights","sea_temp","era5_land","dynamic_world","s2_cloud","s2_l1","s5_no2","s5_aerosol_height","s5_aerosol","s5_cloud","s5_co","s5_so2","s5_ch4","s5_o3","s5_hcho"]
+        country: [PA, SV]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: CarlosVargasM/DeltaX-MRV
+          path: mrv
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
+      - name: Verify, compress and keep the last copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ needs.draft.outputs.month }}
+          TAG: ${{ needs.draft.outputs.tag }}
+          COUNTRY: ${{ matrix.country }}
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -euo pipefail
+          mkdir -p data closed
+          NAME=$(python pilots/monthly_archive.py partition --month "$MONTH" --country "$COUNTRY" --source "$SOURCE" | sed -n 's/^name=//p')
+          ID=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --paginate --jq '.artifacts[] | select(.expired==false) | [.created_at,.id] | @tsv' | sort -k1,1r -k2,2nr | sed -n '1s/.*\t//p')
+          if [ -z "$ID" ]; then
+            echo "::error::No copy of $NAME is available"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > copy.zip
+          unzip -p copy.zip "$COUNTRY-$SOURCE.sqlite" > "data/$COUNTRY-$SOURCE.sqlite"
+          rm copy.zip
+          python -u pilots/monthly_archive.py close --month "$MONTH" --country "$COUNTRY" --source "$SOURCE" --sqlite "data/$COUNTRY-$SOURCE.sqlite" --folder closed
+          gh release upload "$TAG" "closed/$COUNTRY-$SOURCE.sqlite.xz" --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monthly-manifest-${{ matrix.country }}-${{ matrix.source }}
+          path: closed/*.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  finish:
+    needs: [draft, partition]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install earthengine-api==1.7.55 numpy shapely pyproj affine
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: monthly-manifest-*
+          path: manifests
+      - name: Check every file and complete the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ needs.draft.outputs.month }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .assets[] | [.name, .size, (.digest // \"\")] | @tsv" > assets.tsv
+          python pilots/monthly_archive.py manifest --month "$MONTH" --folder manifests --assets assets.tsv
+          gh release upload "$TAG" manifest.json --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          echo "::notice::$TAG is complete and kept as a private draft"

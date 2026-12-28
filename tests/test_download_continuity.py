@@ -315,7 +315,7 @@ def test_download_step_reports_the_end_of_quota(tmp_path, code, result, marked):
     fake.write_text(f"#!/bin/sh\necho working\nexit {code}\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "out"),
-           "MAX_SECONDS": "10", "MIN_FREE_GB": "1", "START": "2026-12-01", "LAST": "", "COUNTRY": "PA", "SOURCE": SOURCE}
+           "JOB_STARTED": "100", "MAX_SECONDS": "10", "MIN_FREE_GB": "1", "START": "2026-12-01", "END": "2026-12-28", "NEW": "", "COUNTRY": "PA", "SOURCE": SOURCE}
     done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert done.returncode == result, done.stderr
     assert ((tmp_path / "out").exists() and "quota=exhausted" in (tmp_path / "out").read_text()) == marked
