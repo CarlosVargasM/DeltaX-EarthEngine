@@ -1,5 +1,118 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeltaX EarthEngine</title><link rel="stylesheet" href="style.css?v=3"><script src="app.js?v=3" defer></script></head>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeltaX EarthEngine</title><link rel="stylesheet" href="style.css?v=3"><script src="app.js?v=3" defer></script>
+<style id="deltax-innovatech-daylight-v1">
+
+@font-face{font-family:Play;src:url('https://carlosvargasm.github.io/DeltaX-PeopleOps/design-system/fonts/Play-Regular.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:Play;src:url('https://carlosvargasm.github.io/DeltaX-PeopleOps/design-system/fonts/Play-Bold.ttf') format('truetype');font-style:normal;font-weight:700;font-display:swap}
+
+/* DeltaX Innovatech daylight — palette and typography from DeltaX DemoDay Innovatech 2026 V3; spatial composition inspired by the supplied motion reference.
+   UI only. Data, map layers, units, thresholds and model logic are unchanged. */
+@media screen {
+:root {
+  color-scheme:light;
+  --dx-forest:#304A2F; --dx-ink:#121210; --dx-ivory:#FFFFFF; --dx-beige:#F8F6EF;
+  --dx-green:#6F8F5E; --dx-sage:#A4B59D; --dx-wash:#E5EBDF; --dx-gold:#F8CB5B; --dx-gold-ink:#745018; --dx-blue:#669DC6; --dx-coral:#E56C63;
+  --dx-line:#B8C8B9; --dx-muted:#585852; --dx-soft:#F8F6EF; --dx-focus:#94691E; --dx-radius:18px;
+  --bg:var(--dx-wash); --paper:var(--dx-ivory); --card:var(--dx-ivory); --panel:var(--dx-ivory);
+  --ink:var(--dx-ink); --head:var(--dx-forest); --line:var(--dx-line); --border:var(--dx-line);
+  --muted:var(--dx-muted); --accent:var(--dx-gold-ink); --yellow:var(--dx-gold-ink); --link:var(--dx-forest);
+  background:var(--dx-wash);color:var(--dx-ink);font-family:Arial,Helvetica,sans-serif;
+}
+html { color-scheme:light; }
+body:not(.dx-exhibit-mode) { color:var(--dx-ink);background:var(--dx-wash);font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45; }
+body:not(.dx-exhibit-mode) :is(header, .mast) {
+  background:var(--dx-ivory);color:var(--dx-forest); border-color:var(--dx-line);
+  box-shadow:0 3px 14px #304A2F12; gap:12px; padding:12px 18px;
+}
+body:not(.dx-exhibit-mode) header :is(b,strong,h1,.brand,.logo,.dx-title,.terminal-title) {color:var(--dx-forest);font:700 clamp(17px,1.5vw,23px)/1.2 Play,Arial,Helvetica,sans-serif;letter-spacing:-.025em;}
+body:not(.dx-exhibit-mode) header :is(span,small,#subtitle,#status,.tagline) { color:var(--dx-muted); }
+body:not(.dx-exhibit-mode) header a {color:var(--dx-forest)!important;text-decoration-thickness:1px;text-underline-offset:3px;}
+body:not(.dx-exhibit-mode) :is(nav,footer) {background:var(--dx-soft);color:var(--dx-ink);border-color:var(--dx-line);}
+body:not(.dx-exhibit-mode) :is(main>section:not(.stage):not([data-dx-cooperative]),.grid>section,.workspace>section,.panels>section,.panel,.request,main>form) {
+  background:var(--dx-ivory);color:var(--dx-ink);border:1px solid var(--dx-line);border-radius:18px;
+  box-shadow:0 8px 22px #304A2F14;min-width:0;
+}
+body:not(.dx-exhibit-mode) :is(h1,h2,h3) {font-family:Play,Arial,Helvetica,sans-serif;color:var(--dx-ink);letter-spacing:-.02em;}
+body:not(.dx-exhibit-mode) :is(main>section:not([data-dx-cooperative]),.grid>section,.workspace>section,.panels>section,.panel)>h2 {
+  color:var(--dx-forest);background:var(--dx-ivory);border-color:var(--dx-line);
+  font:700 17px/1.25 Play,Arial,Helvetica,sans-serif;letter-spacing:-.018em;padding:12px 14px;flex-shrink:0;
+}
+body:not(.dx-exhibit-mode) :is(small,.muted,.note,.hint,.summary,.source-panel,.record-meta,#scope,#focus,#status,#summary,#context,#source,#sources,#cell,.rainmeta,.terrain-readout,.terminal-status) {
+  color:var(--dx-muted);
+}
+body:not(.dx-exhibit-mode) :is(p,label,figcaption,legend,.barlabel) {color:var(--dx-ink);font-family:Arial,Helvetica,sans-serif;}
+body:not(.dx-exhibit-mode) :is(a,summary) {color:var(--dx-forest);}
+body:not(.dx-exhibit-mode) :is(button,select,input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea) {
+  color:var(--dx-forest);background:var(--dx-ivory);border:1px solid #A1B5A3;border-radius:10px;font-family:Arial,Helvetica,sans-serif;
+}
+body:not(.dx-exhibit-mode) :is(button,.command-strip button,.dx-strip button,.nav-actions button) {min-height:30px;font-size:12px;font-weight:600;line-height:1.25;padding:6px 10px;}
+body:not(.dx-exhibit-mode) :is(button:not(:disabled):hover,.command-strip button:hover,.nav-actions button:hover) {background:#E9EFE4;color:var(--dx-forest);border-color:#678B71;}
+body:not(.dx-exhibit-mode) :is(button.active,button.chosen,button[aria-pressed=true],button[aria-selected=true],button.selected,.command-strip button.chosen,.dx-strip button.chosen) {
+  color:#302615;background:var(--dx-gold);border-color:#9D7935;box-shadow:0 2px 5px #74501815;
+}
+body:not(.dx-exhibit-mode) :is(button.primary,.primary,#send,#compare,#translate) {background:var(--dx-forest);color:var(--dx-ivory);border-color:var(--dx-forest);}
+body:not(.dx-exhibit-mode) :is(button.primary,.primary,#send,#compare,#translate):hover {background:#245B49;color:var(--dx-ivory);}
+body:not(.dx-exhibit-mode) :is(button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible){outline:2px solid var(--dx-focus);outline-offset:2px;}
+body:not(.dx-exhibit-mode) :is(#tiles>div,#tiles>.tile,.metric,.stat,.cards>div,.value-card) {
+  padding:13px 15px;background:var(--dx-ivory);color:var(--dx-ink);border:1px solid var(--dx-line);border-radius:15px;
+  box-shadow:0 5px 15px #304A2F0F;border-top:3px solid #86A288;
+}
+body:not(.dx-exhibit-mode) :is(#tiles strong,.tile strong,.metric strong,.metric b,.stat strong,.value) {
+  color:var(--dx-forest);font-size:clamp(23px,2.5vw,34px);font-family:Play,Arial,Helvetica,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.025em;line-height:1.12;
+}
+body:not(.dx-exhibit-mode) table {color:var(--dx-ink);font-family:Arial,Helvetica,sans-serif;font-size:13px;font-variant-numeric:tabular-nums;}
+body:not(.dx-exhibit-mode) :is(th,td) {padding:8px 10px;border-color:#D5DFD2;font-size:13px;color:var(--dx-ink);}
+body:not(.dx-exhibit-mode) th {background:#E9EFE4;color:var(--dx-forest);font-weight:700;}
+body:not(.dx-exhibit-mode) :is(tbody tr:nth-child(even),tr:nth-child(even)) {background:#F4F6F0;}
+body:not(.dx-exhibit-mode) tbody tr:hover {background:#EEF3E8;}
+body:not(.dx-exhibit-mode) :is(tr.selected,tr.selected td,tr.best td){background:#DFEBDD;color:var(--dx-forest);}
+body:not(.dx-exhibit-mode) :is(.track,.bar-track) {background:#DEE7D8;border-radius:9px;overflow:hidden;}
+body:not(.dx-exhibit-mode) :is(.positive,.good,.dx-positive) {color:#1C6344!important;}
+body:not(.dx-exhibit-mode) :is(.negative,.bad,.error,.dx-critical,.dx-warning) {color:#922E23!important;}
+body:not(.dx-exhibit-mode) :is(.watch,.review,.dx-watch) {color:#745018!important;}
+body:not(.dx-exhibit-mode) :is(.warning,.notice,#scopeNote,#sv05Scope) {background:#FFF5D9;color:#594017;border-color:#BD9145;border-radius:10px;}
+body:not(.dx-exhibit-mode) :is(.signal,.sig,.dx-signal,.source-panel,#focusSummary,.dx-alertline,.links a,.refs a,.details) {background:#EEF3E9;color:var(--dx-ink);border-color:#B5C6B4;}
+body:not(.dx-exhibit-mode) :is(.signal b,.sig b,.dx-signal b,.nav-caption,summary,output) {color:var(--dx-forest);}
+body:not(.dx-exhibit-mode) :is(.dx-critical,.dx-warning).signal,body:not(.dx-exhibit-mode) :is(.dx-critical,.dx-warning).dx-signal,body:not(.dx-exhibit-mode) td:is(.dx-critical,.dx-warning) {background:#FBE5E1!important;color:#922E23!important;}
+body:not(.dx-exhibit-mode) :is(.dx-watch).signal,body:not(.dx-exhibit-mode) .dx-watch.dx-signal,body:not(.dx-exhibit-mode) td.dx-watch {background:#FFF1CA!important;color:#745018!important;}
+body:not(.dx-exhibit-mode) .signal.dx-positive,body:not(.dx-exhibit-mode) .dx-signal.dx-positive,body:not(.dx-exhibit-mode) td.dx-positive{background:#E4F3E5!important;color:#1C6344!important;}
+body:not(.dx-exhibit-mode) :is(#map,.leaflet-container) {background:#E3E9DC;color:#2F3734;border-radius:13px;}
+body:not(.dx-exhibit-mode) .leaflet-container a {color:#304A2F;}
+body:not(.dx-exhibit-mode) :is(#legend,.legend,#mapLegend) {color:var(--dx-ink);font-size:12px;}
+body:not(.dx-exhibit-mode) :is(pre,.evidence-note,.evidence-row) {background:#F1F4ED;color:var(--dx-ink);border-color:var(--dx-line);}
+body:not(.dx-exhibit-mode) #dx-tour-launch {color:var(--dx-forest);background:var(--dx-ivory);border-color:#779682;font:700 12px Arial,Helvetica,sans-serif;}
+body:not(.dx-exhibit-mode) #dx-tour-hud {background:#FFFFFFF5;color:var(--dx-forest);border-color:#819A82;box-shadow:0 10px 34px #304A2F33;}
+body:not(.dx-exhibit-mode) #dx-tour-name {color:var(--dx-forest);}
+body:not(.dx-exhibit-mode) #dx-tour-counter {color:var(--dx-muted);}
+body:not(.dx-exhibit-mode) #dx-tour-hud button {background:var(--dx-soft);color:var(--dx-forest);border-color:#A1B5A3;}
+body:not(.dx-exhibit-mode).dx-tour-playing .dx-tour-candidate:not(.dx-tour-focus) {opacity:.72;}
+body:not(.dx-exhibit-mode).dx-tour-playing .dx-tour-focus {outline:3px solid #A67C31;outline-offset:3px;box-shadow:0 0 0 6px #F8CB5B44,0 10px 28px #304A2F20;}
+progress,input[type=range],input[type=checkbox],input[type=radio]{accent-color:#527E5C;}
+@media(max-width:700px) {
+  body:not(.dx-exhibit-mode) :is(header,.mast){padding:10px 12px;gap:8px;flex-wrap:wrap}
+  body:not(.dx-exhibit-mode) :is(th,td){padding:7px 8px;font-size:12px}
+  body:not(.dx-exhibit-mode) :is(main>section,.grid>section,.panel)>h2{font-size:15px;padding:10px}
+  body:not(.dx-exhibit-mode) :is(#tiles strong,.tile strong,.metric strong,.metric b,.stat strong,.value){font-size:23px}
+}
+@media(prefers-reduced-motion:reduce){body:not(.dx-exhibit-mode) .dx-tour-candidate{transition:none!important;}}
+}
+
+@media screen{
+body:not(.dx-exhibit-mode) :is(.intro,.welcome) p:not(.muted){font-family:Georgia,'Times New Roman',serif;line-height:1.5}
+body:not(.dx-exhibit-mode) :is(.dx-warning,.dx-critical){border-left-color:var(--dx-coral)}
+body:not(.dx-exhibit-mode) .dx-watch{border-left-color:var(--dx-gold)}
+body:not(.dx-exhibit-mode) .dx-positive{border-left-color:var(--dx-green)}
+body:not(.dx-exhibit-mode) :is(.brand span,.brand b,.logo span.x){color:var(--dx-green)}
+body:not(.dx-exhibit-mode) :is(header .nav-caption,.nav-caption,.command-strip,.dx-strip){color:var(--dx-ink)}
+body:not(.dx-exhibit-mode) :is(header .brand,header .logo){text-decoration:none}
+}
+
+@media screen {
+body:not(.dx-exhibit-mode) main{max-width:1400px;margin:auto;padding:22px}body:not(.dx-exhibit-mode) :is(.card,article,.dataset){background:#FFFFFF;color:#121210;border-radius:16px;border-color:#B8C8B9}
+}
+
+</style>
+</head>
 <body><header><div><b>ΔX · DeltaX EarthEngine</b><small>Inteligencia satelital</small></div><a href="https://github.com/CarlosVargasM/DeltaX-EarthEngine">Repositorio</a></header>
 <main><nav class="nav"><a href="index.html">Resultados por territorio</a></nav><h1>Catálogo de fuentes satelitales</h1><p class="sub">Conjuntos del catálogo oficial de Google Earth Engine. La biomasa y el CO₂ almacenado de cada territorio están en la <a href="index.html">página de resultados</a>.</p>
 <div class="panel" id="catalogo"><details open><summary>Catálogo de fuentes satelitales <span class="sub" id="groups">—</span></summary><p>Selecciona un grupo y un conjunto para ver su ficha oficial.</p><div class="fields"><label>Grupo<select id="provider"><option value="">Cargando…</option></select></label><label>Buscar conjuntos<input id="search" placeholder="Sentinel, Landsat, GEDI…"></label></div><label>Conjunto<select id="dataset"><option value="">Selecciona un grupo</option></select></label><p class="status" id="catalogStatus" role="status">Consultando catálogo oficial…</p><div id="detail" hidden><h3 id="name"></h3><p id="description"></p><a id="metadata" target="_blank" rel="noopener">Metadatos originales</a><h3>Bandas</h3><div id="bands" class="scroll"></div></div></details></div>
