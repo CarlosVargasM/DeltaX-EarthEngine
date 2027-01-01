@@ -1,0 +1,363 @@
+{
+ "esquema": "deltax.tabla-cientifica.v1",
+ "fecha": "2027-01-01",
+ "tablas": {
+  "gedi_huellas.csv.gz": {
+   "titulo": "GEDI: una fila por punto de 25 metros dentro de una parcela del maestro",
+   "tipo": "medición por satélite",
+   "filas": 5219,
+   "fuente": "NASA GEDI L2A y L2B versión 2; biomasa, L4A versión 2.1 leída por DeltaX-MRV",
+   "periodo": "2020-01-11 a 2025-06-29",
+   "columnas_y_unidades": {
+    "territorio": "código del maestro; un punto en parcelas compartidas sale una vez por cooperativa",
+    "fecha": "día de la pasada",
+    "disparo": "número único del disparo; texto, para no perder cifras",
+    "haz": "haz del instrumento",
+    "fila_original": "fila dentro del archivo de la NASA",
+    "latitud": "grados WGS84",
+    "longitud": "grados WGS84",
+    "cumple_calidad": "1 si quality_flag = 1, degrade_flag = 0, el suelo dista 30 m o menos del modelo de terreno y el primer eco no pasa de 50 m sobre él",
+    "cumple_calidad_cobertura": "1 si además l2b_quality_flag = 1",
+    "tiene_biomasa": "1 si el mismo disparo tiene biomasa L4A de calidad",
+    "quality_flag": "marca de la NASA",
+    "degrade_flag": "marca de la NASA; distinta de 0 es posición menos precisa",
+    "sensibilidad": "de 0 a 1",
+    "altura_del_sol": "grados; negativo es noche",
+    "suelo_m": "metros sobre el elipsoide WGS84",
+    "primer_eco_m": "metros sobre el elipsoide WGS84",
+    "modelo_terreno_m": "metros sobre el elipsoide WGS84; TanDEM-X",
+    "rh_*": "altura bajo la cual vuelve ese porcentaje de la señal, metros sobre el suelo",
+    "cobertura": "fracción de suelo cubierta por copas, 0 a 1",
+    "pai": "área de hojas y ramas, m² por m² de suelo",
+    "fhd": "diversidad de alturas del follaje",
+    "omega": "índice de agrupamiento",
+    "l2b_quality_flag": "marca de la NASA",
+    "cobertura_*": "cobertura por encima de esa altura",
+    "pai_*": "pai por encima de esa altura",
+    "pavd_*": "densidad de hojas y ramas en esa capa, m² por m³",
+    "biomasa_t_ha": "biomasa aérea, toneladas por hectárea; estimación de un modelo",
+    "biomasa_error_t_ha": "error estándar de la predicción",
+    "archivo_nasa": "archivo de origen",
+    "lectura": "cuándo y quién la leyó"
+   },
+   "control_de_calidad": "Marcas de calidad y degradación de la NASA, distancia al modelo de terreno de 30 m o menos; releída por una segunda vía",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "nasa_laser.py",
+   "actualizacion": "Mensual. NASA_TOKEN ya configurado en DeltaX-EarthEngine y DeltaX-MRV. Mensual: lista de pasadas nuevas, lectura de los trozos sobre las parcelas y agregado de filas",
+   "la_pueden_leer": [
+    "DeltaX-MRV",
+    "DeltaX-TreeIntelligence",
+    "DeltaX-Territory3D",
+    "DeltaX-NatureIntelligence",
+    "DeltaX-CoffeeProbability",
+    "DeltaX-ClimateIntelligence",
+    "DeltaX-ImpactModels",
+    "DeltaX-AI"
+   ],
+   "bytes": 607871,
+   "sha256": "22940b6a59b9811ad0b9b29ba173354dcbf42b0f20089941dd3b667c13142caa"
+  },
+  "icesat2_tramos_100m.csv": {
+   "titulo": "ICESat-2 ATL08: tramos de 100 metros que tocan una parcela",
+   "tipo": "medición por satélite",
+   "filas": 2335,
+   "fuente": "NASA ICESat-2 ATL08 versión 7",
+   "periodo": "2020-01-17 a 2026-09-01",
+   "columnas_y_unidades": {
+    "tramo": "clave para unir con los tramos de 20 m",
+    "territorio": "código del maestro",
+    "fecha": "día de la pasada",
+    "haz": "haz del instrumento",
+    "fila_original": "fila dentro del archivo de la NASA",
+    "latitud": "grados WGS84",
+    "longitud": "grados WGS84",
+    "centro_dentro": "1 si el centro cae dentro de la parcela",
+    "sin_nubes_ni_dispersion": "1 si msw_flag = 0, layer_flag = 0, hay notas de calidad y el suelo dista 30 m o menos del modelo de terreno",
+    "altura_vegetacion_m": "percentil 98 de los fotones de copa, metros sobre el suelo",
+    "altura_media_m": "metros",
+    "altura_maxima_m": "metros",
+    "altura_incertidumbre_m": "metros; incluye la pendiente del terreno",
+    "altura_p*": "percentil de altura de copa, metros",
+    "apertura_copas_m": "desviación estándar de las alturas de copa",
+    "fotones_copa": "número",
+    "fotones_suelo": "número",
+    "suelo_m": "metros sobre el elipsoide WGS84",
+    "suelo_incertidumbre_m": "metros",
+    "pendiente": "metros por metro a lo largo de la línea",
+    "nota_copa": "0 a 100",
+    "nota_suelo": "0 a 100",
+    "msw_flag": "dispersión por nubes; 0 es despejado",
+    "layer_flag": "capas de nubes; 0 es despejado",
+    "noche": "1 de noche",
+    "cobertura_suelo_copernicus": "código de Copernicus Land Cover 100 m",
+    "modelo_terreno_m": "metros sobre el elipsoide WGS84",
+    "archivo_nasa": "archivo de origen",
+    "lectura": "cuándo y quién la leyó"
+   },
+   "control_de_calidad": "Sin nubes ni dispersión, notas de la NASA, distancia al modelo de terreno de 30 m o menos",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "nasa_laser.py",
+   "actualizacion": "Mensual",
+   "la_pueden_leer": [
+    "DeltaX-MRV",
+    "DeltaX-Territory3D",
+    "DeltaX-TreeIntelligence",
+    "DeltaX-AI"
+   ],
+   "bytes": 741338,
+   "sha256": "0499f4ac7b07f0eb678222fb253ab958108cbf47f9023f9ff866c3c14a7017af"
+  },
+  "icesat2_tramos_20m.csv": {
+   "titulo": "ICESat-2 ATL08: tramos de 20 metros con el centro dentro de una parcela",
+   "tipo": "medición por satélite",
+   "filas": 6892,
+   "fuente": "NASA ICESat-2 ATL08 versión 7",
+   "periodo": "2020 a 2026",
+   "columnas_y_unidades": {
+    "tramo": "clave del tramo de 100 m",
+    "territorio": "código del maestro",
+    "fecha": "día de la pasada",
+    "haz": "haz del instrumento",
+    "orden": "posición en la línea",
+    "latitud": "grados WGS84",
+    "longitud": "grados WGS84",
+    "altura_vegetacion_m": "metros sobre el suelo",
+    "suelo_m": "metros sobre el elipsoide WGS84",
+    "cumple_calidad": "1 con las reglas de DeltaX-MRV, 022_atl08_geosegments.sql"
+   },
+   "control_de_calidad": "Reglas de DeltaX-MRV, 022_atl08_geosegments.sql",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "nasa_laser.py",
+   "actualizacion": "Mensual",
+   "la_pueden_leer": [
+    "DeltaX-MRV",
+    "DeltaX-Territory3D"
+   ],
+   "bytes": 585821,
+   "sha256": "405fc30e9d2c1f9f864afe29a56f505b0595683780f8c81494d64c83faa94131"
+  },
+  "icesat2_fotones.parquet": {
+   "titulo": "ICESat-2 ATL03: fotones con señal dentro de las parcelas, confianza 2, 3 o 4",
+   "tipo": "medición por satélite",
+   "filas": 232277,
+   "fuente": "NASA ICESat-2 ATL03 versión 7",
+   "periodo": "2020 a 2026",
+   "columnas_y_unidades": {
+    "territorio": "código del maestro",
+    "fecha": "día",
+    "haz": "haz",
+    "archivo_nasa": "archivo de origen",
+    "latitud": "grados WGS84",
+    "longitud": "grados WGS84",
+    "altura_elipsoide_m": "metros sobre el elipsoide WGS84",
+    "confianza": "2 baja, 3 media, 4 alta; el tablero usa 3 y 4"
+   },
+   "control_de_calidad": "Solo fotones de confianza 2 a 4; el tablero usa 3 y 4",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "nasa_laser.py",
+   "actualizacion": "Mensual",
+   "la_pueden_leer": [
+    "DeltaX-Territory3D",
+    "DeltaX-TreeIntelligence"
+   ],
+   "bytes": 950587,
+   "sha256": "8405205a885eca30fc09b5adb85f05ddfab119ec09096eeffeef94c259e0ac35"
+  },
+  "icesat2_lineas.csv": {
+   "titulo": "ICESat-2 ATL03: cuántos fotones dejó cada haz",
+   "tipo": "medición por satélite",
+   "filas": 1065,
+   "fuente": "NASA ICESat-2 ATL03 versión 7",
+   "periodo": "2020-01-17 a 2026-09-10",
+   "columnas_y_unidades": {
+    "territorio": "código del maestro",
+    "fecha": "día",
+    "haz": "haz",
+    "fotones": "todos los que cayeron dentro",
+    "fotones_confianza_3_4": "con señal media o alta",
+    "fotones_guardados": "los de la tabla de fotones, confianza 2 a 4",
+    "archivo_nasa": "archivo de origen"
+   },
+   "control_de_calidad": "Cuenta de fotones leídos y guardados por línea",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "nasa_laser.py",
+   "actualizacion": "Mensual",
+   "la_pueden_leer": [
+    "DeltaX-Territory3D"
+   ],
+   "bytes": 77407,
+   "sha256": "4b42ef23bab1ff17ba8356bc064808b262ce4a5065abb069a074e103ed6560a6"
+  },
+  "pasadas_leidas.csv": {
+   "titulo": "Todas las pasadas consultadas, también las que no dejaron datos",
+   "tipo": "medición por satélite",
+   "filas": 1013,
+   "fuente": "NASA Earthdata",
+   "periodo": "2020 a 2026",
+   "columnas_y_unidades": {
+    "producto": "producto de la NASA",
+    "archivo_nasa": "archivo",
+    "inicio_utc": "comienzo",
+    "archivo_MB": "tamaño completo",
+    "leido_MB": "parte leída",
+    "territorios_con_datos": "códigos del maestro",
+    "filas": "puntos, tramos o haces encontrados"
+   },
+   "control_de_calidad": "Incluye las pasadas sin datos sobre las parcelas",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "nasa_laser.py",
+   "actualizacion": "Mensual",
+   "la_pueden_leer": [
+    "DeltaX-MRV"
+   ],
+   "bytes": 105479,
+   "sha256": "aad5d3db677eb836fe8608b279c79d4575ca3b98bee523a56477b675c28b97e4"
+  },
+  "alturas_con_calidad.geojson": {
+   "titulo": "Puntos y tramos que cumplen la calidad, para abrir en un mapa",
+   "tipo": "medición por satélite",
+   "filas": 3166,
+   "fuente": "las tablas anteriores",
+   "periodo": "2020 a 2026",
+   "columnas_y_unidades": {
+    "altura_m": "metros sobre el suelo",
+    "cobertura": "0 a 1",
+    "biomasa_t_ha": "estimación de un modelo"
+   },
+   "control_de_calidad": "Solo puntos y tramos que cumplen la calidad",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "datos_recuperados.py",
+   "actualizacion": "Con las tablas láser",
+   "la_pueden_leer": [
+    "DeltaX-Territory3D",
+    "DeltaX-Satellite"
+   ],
+   "bytes": 622172,
+   "sha256": "73aba90973cced6b784aa6f02392ac99f51cd3b640436ae49c1983557ae3642e"
+  },
+  "indicadores_territorio.csv": {
+   "titulo": "Indicadores de estructura de la vegetación por territorio",
+   "tipo": "estimación",
+   "filas": 260,
+   "fuente": "GEDI L2A, L2B y L4A, puntos de calidad; modelos/laser_indicadores.py",
+   "periodo": "2020-01-11 a 2025-04-13",
+   "columnas_y_unidades": {
+    "territorio": "código del maestro",
+    "indicador": "altura_m; cobertura 0 a 1; hojas en m² por m²; luz bajo sombra 0 a 1; capas; biomasa y CO₂ en t/ha",
+    "media": "promedio de los puntos",
+    "margen_95": "margen del 95 %, calculado por pasada; vacío con una sola pasada",
+    "puntos": "puntos usados",
+    "pasadas": "pasadas del satélite"
+   },
+   "control_de_calidad": "Solo puntos de calidad; margen del 95 % por pasada",
+   "notas": null,
+   "licencia": "NASA Earthdata, datos abiertos con cita",
+   "programa": "laser_indicadores.py",
+   "actualizacion": "Con las tablas láser",
+   "la_pueden_leer": [
+    "DeltaX-NatureIntelligence",
+    "DeltaX-CoffeeProbability",
+    "DeltaX-ClimateIntelligence",
+    "DeltaX-ImpactModels",
+    "DeltaX-AI",
+    "DeltaX-TreeIntelligence"
+   ],
+   "bytes": 10112,
+   "sha256": "20edbe24037b9e503ae3aba1617b4cf81d93513322ffc726e179e365c0d42a58"
+  },
+  "indicadores_por_punto.csv": {
+   "titulo": "Los mismos indicadores en cada punto láser",
+   "tipo": "medición y cálculo",
+   "filas": 1451,
+   "fuente": "GEDI L2A y L2B; Copernicus GLO-30",
+   "periodo": "2020-01-11 a 2025-04-13",
+   "columnas_y_unidades": {
+    "territorio": "código del maestro",
+    "fecha": "día",
+    "disparo": "número de la NASA",
+    "latitud": "WGS84",
+    "longitud": "WGS84",
+    "altura_m": "percentil 98",
+    "cobertura": "0 a 1",
+    "hojas_bajo_5m": "m² por m²",
+    "hojas_sobre_5m": "m² por m²",
+    "luz_bajo_sombra": "0 a 1, ley de Beer con coeficiente 0,5",
+    "capas": "0 a 4 estratos con 0,3 m²/m² o más",
+    "sombra_y_arbusto": "verdadero si hay arbusto denso bajo copas abiertas; describe estructura, no identifica café",
+    "glo30_m": "altitud del modelo GLO-30",
+    "suelo_m": "suelo medido por el láser"
+   },
+   "control_de_calidad": "Solo puntos de calidad",
+   "notas": null,
+   "licencia": "NASA Earthdata y Copernicus, con cita",
+   "programa": "laser_indicadores.py",
+   "actualizacion": "Con las tablas láser",
+   "la_pueden_leer": [
+    "DeltaX-TreeIntelligence",
+    "DeltaX-CoffeeProbability",
+    "DeltaX-NatureIntelligence",
+    "DeltaX-AI"
+   ],
+   "bytes": 152466,
+   "sha256": "326124eebd88c8de5271b813db89cc39f1d026802aca09a3f125204bce109817"
+  },
+  "viento_parques.csv.gz": {
+   "titulo": "Viento simulado en Cerro Ancón y el Parque Natural Metropolitano",
+   "tipo": "simulación",
+   "filas": 80586,
+   "fuente": "Simulación de DeltaX-EarthEngine, resultados 17307226752 y 17311713773. No es una medición",
+   "periodo": "Simulación, sin fecha",
+   "columnas_y_unidades": {
+    "territorio": "código del maestro",
+    "altura_m": "sobre el terreno",
+    "este_utm17n": "metros, centro del cuadro",
+    "norte_utm17n": "metros, centro del cuadro",
+    "u_m_s": "hacia el este",
+    "v_m_s": "hacia el norte"
+   },
+   "control_de_calidad": "Cambio entre mallas de 1,3 % y 0,5 % a 60 m; sin anemómetro",
+   "notas": null,
+   "licencia": "DeltaX",
+   "programa": "datos_recuperados.py",
+   "actualizacion": "Al repetir la simulación",
+   "la_pueden_leer": [
+    "DeltaX-Meteorology",
+    "DeltaX-ClimateIntelligence",
+    "DeltaX-Territory3D"
+   ],
+   "bytes": 434743,
+   "sha256": "c58d0c736cfbd03999489f066b9024ccaf7f6f1245fbd3b25c7d87bb5a5e830a"
+  },
+  "lluvia_biomuseo.csv": {
+   "titulo": "Lluvia continua simulada en el Biomuseo, al cabo de un minuto",
+   "tipo": "simulación",
+   "filas": 1089,
+   "fuente": "Motor de DeltaX-ClimateIntelligence sin cambios, sobre el escenario 17982525912 de DeltaX-EarthEngine, 30 de noviembre de 2026. No es una medición ni indica inundación",
+   "periodo": "Un minuto simulado",
+   "columnas_y_unidades": {
+    "este_utm17n": "metros, centro del cuadro",
+    "norte_utm17n": "metros, centro del cuadro",
+    "lluvia_mm_h": "lluvia que llega al suelo",
+    "agua_mm": "capa de agua sobre el suelo"
+   },
+   "control_de_calidad": "Cambio entre mallas de 1,4 %; sin medición en el lugar",
+   "notas": null,
+   "licencia": "DeltaX",
+   "programa": "datos_recuperados.py",
+   "actualizacion": "Al repetir la simulación",
+   "la_pueden_leer": [
+    "DeltaX-ClimateIntelligence",
+    "DeltaX-Meteorology"
+   ],
+   "bytes": 35733,
+   "sha256": "37f035803885b3de527e8a5647bf240b4b5c61f9317bc764526d2be7793eafca"
+  }
+ }
+}
