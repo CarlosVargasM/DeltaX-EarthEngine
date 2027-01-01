@@ -9,9 +9,10 @@ import numpy as np,rasterio,requests,shapely
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling,reproject
 from pyproj import Transformer
+from maestro import parcelas
 R=Path(__file__).resolve().parents[1]; W=Path(sys.argv[1]); EXE=sys.argv[2]; AM={**os.environ,**{k:str(Path(EXE).resolve().parents[1]/'share'/v) for k,v in(('PROJ_DATA','proj'),('PROJ_LIB','proj'),('GDAL_DATA','gdal'),('WINDNINJA_DATA','windninja'))}}; HS=(sys.argv[3] if len(sys.argv)>3 else '14').split(','); W.mkdir(exist_ok=True,parents=True); CRS='EPSG:32616'; X0,Y1=362455.95254518715,1530805.7521506397; L=16000; MG=2000; DIA='20251201'
-g=json.loads((R/'fuentes/datos.json').read_text())['geometry']['SV-05']; a,b,c,d=g['bounds']; m=max(c-a,d-b)/25000; T=Transformer.from_crs(4326,CRS,always_xy=True); I=Transformer.from_crs(CRS,4326,always_xy=True)
-POL=[shapely.Polygon([T.transform(a+x*m,d-y*m) for x,y in r[0]],[[T.transform(a+x*m,d-y*m) for x,y in q] for q in r[1:]]).buffer(0) for r in g['rings']]
+T=Transformer.from_crs(4326,CRS,always_xy=True); I=Transformer.from_crs(CRS,4326,always_xy=True)
+FM,CM=parcelas('SV-05'); POL=[shapely.transform(shapely.geometry.shape(f['geometry']),lambda a:np.column_stack(T.transform(a[:,0],a[:,1]))) for f in FM]
 V={}
 for p in POL:
     x0,y0,x1,y1=p.bounds
