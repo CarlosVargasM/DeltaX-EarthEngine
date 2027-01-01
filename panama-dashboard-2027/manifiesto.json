@@ -1,0 +1,25 @@
+{
+ "fecha": "2027-01-01",
+ "archivos": [
+  {
+   "archivo": "datos/viento_parcelas.json",
+   "bytes": 85480,
+   "sha256": "b4eee863de32cac53328ad5e34618589fe84a07871da19454d289704eed9b681"
+  },
+  {
+   "archivo": "programas/viento_completo.py",
+   "bytes": 6419,
+   "sha256": "36d28c0d6d52d011bbff37a014e1a90c90fba5ef3e24548183672bf347852416"
+  },
+  {
+   "archivo": "programas/viento_parcelas.py",
+   "bytes": 5762,
+   "sha256": "11203e37eda68559e5285c7553c92f0718d31407da2e8c9ac752e4c47f387225"
+  },
+  {
+   "archivo": "datos/viento_san_carlos_dos.csv",
+   "bytes": 38045,
+   "sha256": "f3c24da7971b6dd7efe3d937d99347ac7d485a8841bf212c1dcf5fcccc5894d9"
+  }
+ ]
+}
