@@ -1,0 +1,92 @@
+[
+ {
+  "archivo": "consumo/leer_laser.py",
+  "bytes": 10641,
+  "sha256": "1b01e4c42951597cbc5203698d93e7ce8e69465a90790918ab1739b48ba65034"
+ },
+ {
+  "archivo": "datos/cientificos/README.md",
+  "bytes": 5207,
+  "sha256": "dbe9b2acdac6ccb42466f9acbfed2435021098e3efb2ce07cf0e3b7cc8df505e"
+ },
+ {
+  "archivo": "datos/cientificos/alturas_con_calidad.geojson",
+  "bytes": 622172,
+  "sha256": "73aba90973cced6b784aa6f02392ac99f51cd3b640436ae49c1983557ae3642e"
+ },
+ {
+  "archivo": "datos/cientificos/gedi_huellas.csv.gz",
+  "bytes": 607871,
+  "sha256": "22940b6a59b9811ad0b9b29ba173354dcbf42b0f20089941dd3b667c13142caa"
+ },
+ {
+  "archivo": "datos/cientificos/icesat2_fotones.parquet",
+  "bytes": 950587,
+  "sha256": "8405205a885eca30fc09b5adb85f05ddfab119ec09096eeffeef94c259e0ac35"
+ },
+ {
+  "archivo": "datos/cientificos/icesat2_lineas.csv",
+  "bytes": 77407,
+  "sha256": "4b42ef23bab1ff17ba8356bc064808b262ce4a5065abb069a074e103ed6560a6"
+ },
+ {
+  "archivo": "datos/cientificos/icesat2_tramos_100m.csv",
+  "bytes": 741338,
+  "sha256": "0499f4ac7b07f0eb678222fb253ab958108cbf47f9023f9ff866c3c14a7017af"
+ },
+ {
+  "archivo": "datos/cientificos/icesat2_tramos_20m.csv",
+  "bytes": 585821,
+  "sha256": "405fc30e9d2c1f9f864afe29a56f505b0595683780f8c81494d64c83faa94131"
+ },
+ {
+  "archivo": "datos/cientificos/indicadores_por_punto.csv",
+  "bytes": 152466,
+  "sha256": "326124eebd88c8de5271b813db89cc39f1d026802aca09a3f125204bce109817"
+ },
+ {
+  "archivo": "datos/cientificos/indicadores_territorio.csv",
+  "bytes": 10112,
+  "sha256": "20edbe24037b9e503ae3aba1617b4cf81d93513322ffc726e179e365c0d42a58"
+ },
+ {
+  "archivo": "datos/cientificos/lluvia_biomuseo.csv",
+  "bytes": 35726,
+  "sha256": "35c6d98eddb25eb821be04a196bc3118d1487281015c523161c12aaa86b58eb5"
+ },
+ {
+  "archivo": "datos/cientificos/metadatos.json",
+  "bytes": 20309,
+  "sha256": "82b2d8467f257536bdd4b68dbc905ab62b97b6ff1de8c1b7befbb01acf2d37c0"
+ },
+ {
+  "archivo": "datos/cientificos/pasadas_leidas.csv",
+  "bytes": 105479,
+  "sha256": "aad5d3db677eb836fe8608b279c79d4575ca3b98bee523a56477b675c28b97e4"
+ },
+ {
+  "archivo": "datos/cientificos/viento_parques.csv.gz",
+  "bytes": 434743,
+  "sha256": "c58d0c736cfbd03999489f066b9024ccaf7f6f1245fbd3b25c7d87bb5a5e830a"
+ },
+ {
+  "archivo": "programas/datos_recuperados.py",
+  "bytes": 20236,
+  "sha256": "4fdcfd22500cadf367bd565649388e22a4d6c69046eb3304f2303342104633de"
+ },
+ {
+  "archivo": "programas/laser_indicadores.py",
+  "bytes": 6501,
+  "sha256": "625f71e1801b16860533f96aea2a1da580f2fdc949857261d1ed2c1b66cd2cee"
+ },
+ {
+  "archivo": "programas/nasa_laser.py",
+  "bytes": 8475,
+  "sha256": "5c97e01743402794d0afef9bc402064608b805ced09bdc1080f6e1f0d9ceaee3"
+ },
+ {
+  "archivo": "programas/pixel_s2.py",
+  "bytes": 4569,
+  "sha256": "861c4acbad84aaaa95065e8218b4a4b6c0ee66516e9f62f8be3969b3ef7bb8c0"
+ }
+]
