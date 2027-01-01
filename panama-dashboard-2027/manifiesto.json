@@ -3,8 +3,8 @@
  "archivos": [
   {
    "archivo": "LICENCIA-DATOS.md",
-   "bytes": 815,
-   "sha256": "b4b2c2d4da372cd96a1163b4cb8c2fcd3be66cd5d5d4d269d5b33bead0682a78"
+   "bytes": 976,
+   "sha256": "c0811635f43d8af9785ff1845c8099b8105677c23ba614713a3400f1ce25586c"
   },
   {
    "archivo": "consumo/README.md",
@@ -17,9 +17,19 @@
    "sha256": "b86fee6b3a86df23b2448b45c17e34346b7a575db320db6095b5596e8cbf66cb"
   },
   {
+   "archivo": "datos/hojas_pnm.json",
+   "bytes": 6390,
+   "sha256": "6b5cdde0f8eb0cd39f558d06fb544eb9b8374a39a7cf80cdfb8d5fa44841a3d1"
+  },
+  {
    "archivo": "datos/pnm_hectarea_2023.webp",
    "bytes": 89120,
    "sha256": "51ebcf4cc5947a79dd9694bf0209994b91c32f90aaf3ec5db01ebb381d03ad56"
+  },
+  {
+   "archivo": "datos/pnm_hojas_2023.webp",
+   "bytes": 238898,
+   "sha256": "4adc38ce62925dc0bd38724b066b4416bf5a25f65bd7f9dc0fbdd8d7fafa217d"
   },
   {
    "archivo": "datos/viento_parcelas.json",
@@ -40,6 +50,11 @@
    "archivo": "programas/pnm_foto.py",
    "bytes": 1145,
    "sha256": "a007e89ad1d541d8518ed3571b0e044498dab04f8feb42028d3629026861d88b"
+  },
+  {
+   "archivo": "programas/pnm_hojas.py",
+   "bytes": 2028,
+   "sha256": "f909928fb80012228e958ae5b754a0fae5c18900b8c449629ea944a9bc0b4aff"
   },
   {
    "archivo": "programas/viento_completo.py",
