@@ -6,8 +6,8 @@
  },
  {
   "archivo": "datos/cientificos/README.md",
-  "bytes": 5207,
-  "sha256": "dbe9b2acdac6ccb42466f9acbfed2435021098e3efb2ce07cf0e3b7cc8df505e"
+  "bytes": 5936,
+  "sha256": "654e6b73a88715dde75ece9469970e8ac2a259248975be589e9a0860e966de7d"
  },
  {
   "archivo": "datos/cientificos/alturas_con_calidad.geojson",
@@ -56,8 +56,8 @@
  },
  {
   "archivo": "datos/cientificos/metadatos.json",
-  "bytes": 20309,
-  "sha256": "82b2d8467f257536bdd4b68dbc905ab62b97b6ff1de8c1b7befbb01acf2d37c0"
+  "bytes": 20939,
+  "sha256": "6bc83a9c785361499e1791ef3b8077d4eb941097ce7bc6879f6063d3857dcec7"
  },
  {
   "archivo": "datos/cientificos/pasadas_leidas.csv",
