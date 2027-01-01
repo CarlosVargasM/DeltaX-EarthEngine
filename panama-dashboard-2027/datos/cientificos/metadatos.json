@@ -347,7 +347,7 @@
     "lluvia_mm_h": "lluvia que llega al suelo",
     "agua_mm": "capa de agua sobre el suelo"
    },
-   "control_de_calidad": "Cambio entre mallas de 1,4 %; sin medición en el lugar",
+   "control_de_calidad": "Malla de 0,94 m. Cambio respecto de la malla anterior: lluvia 0,5 %, agua sobre el suelo 0,4 %; sin medición en el lugar",
    "notas": null,
    "licencia": "DeltaX",
    "programa": "datos_recuperados.py",
@@ -356,8 +356,8 @@
     "DeltaX-ClimateIntelligence",
     "DeltaX-Meteorology"
    ],
-   "bytes": 35733,
-   "sha256": "37f035803885b3de527e8a5647bf240b4b5c61f9317bc764526d2be7793eafca"
+   "bytes": 35726,
+   "sha256": "35c6d98eddb25eb821be04a196bc3118d1487281015c523161c12aaa86b58eb5"
   }
  }
 }

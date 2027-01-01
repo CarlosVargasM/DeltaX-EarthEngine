@@ -95,7 +95,7 @@
 - Tipo: simulación. 1089 filas.
 - Período: Un minuto simulado.
 - Fuente: Motor de DeltaX-ClimateIntelligence sin cambios, sobre el escenario 17982525912 de DeltaX-EarthEngine, 30 de noviembre de 2026. No es una medición ni indica inundación.
-- Calidad: Cambio entre mallas de 1,4 %; sin medición en el lugar.
+- Calidad: Malla de 0,94 m. Cambio respecto de la malla anterior: lluvia 0,5 %, agua sobre el suelo 0,4 %; sin medición en el lugar.
 - Licencia: DeltaX.
 - Actualización: Al repetir la simulación.
 

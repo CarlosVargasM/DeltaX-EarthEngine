@@ -6,8 +6,8 @@
  },
  {
   "archivo": "datos/cientificos/README.md",
-  "bytes": 4757,
-  "sha256": "0f9d3a366d80948411fe7195a508ce4dd880ea214aebdeef74d5d22a85c46b88"
+  "bytes": 4823,
+  "sha256": "a80f80cd62f29325aa516249fdbd5c3da2483ea0a29c43b3dc988d869108b586"
  },
  {
   "archivo": "datos/cientificos/alturas_con_calidad.geojson",
@@ -51,13 +51,13 @@
  },
  {
   "archivo": "datos/cientificos/lluvia_biomuseo.csv",
-  "bytes": 35733,
-  "sha256": "37f035803885b3de527e8a5647bf240b4b5c61f9317bc764526d2be7793eafca"
+  "bytes": 35726,
+  "sha256": "35c6d98eddb25eb821be04a196bc3118d1487281015c523161c12aaa86b58eb5"
  },
  {
   "archivo": "datos/cientificos/metadatos.json",
-  "bytes": 14591,
-  "sha256": "f4570a07cb76733ed88e0ecf9c02219d70e873636d0d2099c1bdab219f7d14fa"
+  "bytes": 14657,
+  "sha256": "15cbe6955573b8f14361de6d1f1be401b7ae58676dc1e7a429828e48cfbaf97f"
  },
  {
   "archivo": "datos/cientificos/pasadas_leidas.csv",
